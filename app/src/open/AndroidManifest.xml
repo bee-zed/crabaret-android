@@ -1,0 +1,4 @@
+<!-- Only in the app that is given out outside the Play Store: it can fetch a newer version of itself -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

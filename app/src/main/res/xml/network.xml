@@ -1,0 +1,5 @@
+<!-- Servers at home have no certificate, so plain addresses must be allowed. Updates come only over a connection that the phone's own certificates vouch for. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system" /><certificates src="user" /></trust-anchors></base-config>
+    <domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="true">github.com</domain><domain includeSubdomains="true">githubusercontent.com</domain><trust-anchors><certificates src="system" /></trust-anchors></domain-config>
+</network-security-config>

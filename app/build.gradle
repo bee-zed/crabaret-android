@@ -1,0 +1,82 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+// The signing key stays outside the project: a properties file with storeFile, storePassword, keyAlias, keyPassword
+def keyFile = file(System.getenv('CRABARET_SIGNING') ?: "${System.getProperty('user.home')}/.local/share/crabaret-signing/signing.properties")
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+// -Pstore: for the Play Store, which updates apps itself. The code for updates and the right to install apps are then left out.
+def store = project.hasProperty('store')
+// -Ptest: a second app beside the real one, for trying things. Only this one can have another version (-PtestCode=9 -PtestName=0.9.0)
+// or another place for updates (-PtestUpdates=http://192.168.1.2:8000/latest.json), and look for servers at another port (-PtestDiscovery=7360)
+def test = project.hasProperty('test')
+def given = { String name, other -> test && project.hasProperty(name) ? project.property(name) : other }
+
+android {
+    namespace 'com.crabaret.app'
+    compileSdk 36
+    defaultConfig { applicationId 'com.crabaret.app'; minSdk 26; targetSdk 36; versionCode given('testCode', 5) as int; versionName given('testName', '0.4.2')
+        if (test) { applicationIdSuffix '.test'; versionNameSuffix '-test' }
+        buildConfigField 'boolean', 'TEST', "$test"; buildConfigField 'int', 'DISCOVERY', "${given('testDiscovery', 7359)}"; buildConfigField 'String', 'UPDATES', "\"${given('testUpdates', '')}\"" }
+    sourceSets { main.java.srcDirs += store ? 'src/store/java' : 'src/open/java'
+        if (!store) { release.manifest.srcFile 'src/open/AndroidManifest.xml'; debug.manifest.srcFile 'src/open/AndroidManifest.xml' } }
+    signingConfigs { if (key.storeFile) own { storeFile file(key.storeFile); storePassword key.storePassword; keyAlias key.keyAlias; keyPassword key.keyPassword } }
+    buildTypes { release { debuggable test; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); if (key.storeFile) signingConfig signingConfigs.own } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { compose true; buildConfig true }
+    dependenciesInfo { includeInApk false; includeInBundle false }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies {
+    // Screens. Material is left out on purpose: the app has its own look, and stays small.
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.compose.foundation:foundation:1.9.0'
+    // Player
+    implementation 'androidx.media3:media3-exoplayer:1.8.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
+    implementation 'androidx.media3:media3-session:1.8.0'
+    implementation 'androidx.media3:media3-ui:1.8.0'
+    // Tests on the computer: gradle testReleaseUnitTest
+    testImplementation 'junit:junit:4.12'
+    testImplementation 'org.json:json:20180813'
+}
+
+// ---- the list of parts and their licences (Settings, About)
+// The parts and their versions come from what is really in the app. Who made them and the licence are in parts.json, by group.
+// A part that is not known there stops the build: look up its licence, and whether it wants a notice, before adding it.
+abstract class Parts extends DefaultTask {
+    @Input abstract ListProperty<String> getFound()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getKnown()
+    @InputFiles @PathSensitive(PathSensitivity.NAME_ONLY) abstract ConfigurableFileCollection getTexts()
+    @OutputDirectory abstract DirectoryProperty getOut()
+    @TaskAction void make() {
+        def list = new groovy.json.JsonSlurper().parse(known.get().asFile); def used = [:]; def strange = []
+        found.get().each { p -> def (g, n, v) = p.split(':')
+            def k = list.find { g == it.group || g.startsWith(it.group + '.') }
+            if (k == null) strange << p else if (k.group) used.computeIfAbsent(k, { new TreeSet() }).add("$n $v".toString()) }
+        if (strange) throw new GradleException("No licence is known for: ${strange.join(', ')}. Add them to app/parts.json.")
+        def gone = list.findAll { !it.always && !used.containsKey(it) }
+        if (gone) throw new GradleException("No longer in the app: ${gone*.name.join(', ')}. Take them out of app/parts.json.")
+        def dir = out.get().asFile; dir.deleteDir(); new File(dir, 'licences').mkdirs()
+        new File(dir, 'parts.json').text = groovy.json.JsonOutput.toJson(list.collect { [name: it.name, by: it.by, licence: it.licence, file: it.file, notice: it.notice ?: '', parts: (used[it] ?: []) as List] })
+        texts.each { new File(dir, "licences/${it.name}.txt").text = it.text }
+    }
+}
+androidComponents { onVariants(selector().all()) { v ->
+    def parts = tasks.register("parts${v.name.capitalize()}", Parts) {
+        found.set(v.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->
+            def all = new TreeSet(), seen = new HashSet(), todo = [root]
+            while (todo) { def c = todo.pop(); if (!seen.add(c.id)) continue
+                if (c.id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier && !c.id.module.endsWith('-bom')) all << "${c.id.group}:${c.id.module}:${c.id.version}".toString()
+                c.dependencies.each { if (it instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult) todo << it.selected } }
+            all as List })
+        known = file('parts.json'); texts.from(rootProject.files('LICENSE', 'LICENSE-GPL-3', 'LICENSE-APACHE-2', 'FONT-LICENSE'))
+    }
+    v.sources.assets.addGeneratedSourceDirectory(parts, { it.out })
+} }

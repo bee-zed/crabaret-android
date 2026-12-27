@@ -1,0 +1,10 @@
+[
+  { "group": "androidx.media3", "name": "Media3 (ExoPlayer)", "by": "The Android Open Source Project", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2", "notice": "Contains Sonic, Copyright 2010 Bill Cox, under the same licence." },
+  { "group": "androidx", "name": "AndroidX and Jetpack Compose", "by": "The Android Open Source Project", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2" },
+  { "group": "org.jetbrains.kotlin", "name": "Kotlin", "by": "JetBrains s.r.o. and Kotlin Programming Language contributors", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2" },
+  { "group": "org.jetbrains.kotlinx", "name": "Kotlin coroutines and serialization", "by": "JetBrains s.r.o. and contributors", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2" },
+  { "group": "org.jetbrains", "name": "JetBrains annotations", "by": "JetBrains s.r.o.", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2" },
+  { "group": "com.google.guava", "name": "Guava", "by": "The Guava Authors", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2" },
+  { "group": "org.jspecify", "name": "JSpecify", "by": "The JSpecify Authors", "licence": "Apache License 2.0", "file": "LICENSE-APACHE-2" },
+  { "always": true, "group": "(font)", "name": "Inter", "by": "The Inter Project Authors", "licence": "SIL Open Font License 1.1", "file": "FONT-LICENSE" }
+]
