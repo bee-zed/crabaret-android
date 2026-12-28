@@ -83,6 +83,8 @@ sealed class Page { val list = LazyListState(); val grid = LazyGridState(); var 
     /** What was kept of the page has been read, or there is nothing */
     var looked by mutableStateOf(false) }
 class HomePage : Page() { var library = 0;
+    /** What the app's own rows are made of, and the chance order that is kept for the next opening */
+    var parts: HomeParts? = null; var ahead: Ahead? = null
     /** The episode each series in the large pictures at the top would start with */
     var starts by mutableStateOf<Map<String, Item?>>(emptyMap()); var shelves by mutableStateOf<List<Shelf>?>(null); var spotlight by mutableStateOf<List<Item>>(emptyList()); var views by mutableStateOf<List<Item>>(emptyList())
     /** Titles in a chance order by library and by genre. Kept for a while, so that the rows do not jump about when one comes back to them. */

@@ -315,7 +315,8 @@ class Film private constructor(private val c: Context) : Player.Listener {
         one("Audio", sound, ear, saysEar); one("Subtitle", word, eye, saysEye); body.put("TrackChoices", c) }
     private fun report(step: String, at: Long = player.currentPosition) {
         val body = JSONObject().put("ItemId", id).put("MediaSourceId", id).put("PlaySessionId", ticket).put("PositionTicks", at * MS).put("IsPaused", !player.isPlaying).put("CanSeek", true).put("PlayMethod", if (converted) "Transcode" else "DirectPlay"); tell(body)
-        always.launchQuietly { Server.post("/Sessions/Playing$step", body) }
+        // Once the server knows that a film has begun, what was kept is out of date, also if the app never hears of its end
+        always.launchQuietly { Server.post("/Sessions/Playing$step", body); if (step == "") kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Kept.changed(renew = false) } }
     }
     /** The last word about a film: where it stopped. It also frees the server's converter. */
     private fun finishReport() {

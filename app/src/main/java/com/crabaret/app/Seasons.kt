@@ -73,7 +73,7 @@ fun SeasonScreen(p: SeasonPage, nav: Nav) {
         p.keep(t)
     } } }
     val s = p.item; val all = p.episodes
-    if (s == null || all == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Nothing() }; return }
+    if (s == null || all == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits() }; return }
     val mine = of(all, s); val what = startOf(mine, p.next); val show = p.show
     val asking = rememberAsking(p)
     val n = p.seasons.indexOfFirst { it.id == p.id }; val before = p.seasons.getOrNull(n - 1); val after = if (n < 0) null else p.seasons.getOrNull(n + 1)

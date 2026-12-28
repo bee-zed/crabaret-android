@@ -20,7 +20,7 @@ suspend fun Page.restore(key: String, fill: (JSONObject) -> Unit) {
 }
 /** While a page has nothing to show. Nothing turns while what was kept is still being read. */
 @Composable
-fun Page.Nothing() = if (looked) Center() else Box(Modifier.fillMaxSize())
+fun Page.Waits() = if (looked) Center() else Box(Modifier.fillMaxSize())
 
 /** What the server no longer has, or no longer allows, is not kept either. [hide] takes it off the page. */
 suspend fun <T> still(key: String, hide: () -> Unit, work: suspend () -> T): T = try { work() } catch (e: ServerError) { if (e.code == 404 || e.code == 403) { Kept.forget(key); hide() }; throw e }

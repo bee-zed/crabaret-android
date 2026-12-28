@@ -1,7 +1,10 @@
 package com.crabaret.app
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -36,7 +39,11 @@ object Kept {
     fun forget(key: String) { val who = Server.owner() ?: return; if (::pages.isInitialized) always.launch(disk) { pages.forget(who, key) } }
 
     /** Something was watched, marked or changed: what was kept before must not be shown after it */
-    fun changed() { val who = Server.owner() ?: return; if (::pages.isInitialized) always.launch(disk) { pages.drop(who, listOf(LIBRARIES, VIEWS)) } }
+    fun changed(renew: Boolean = true) { val who = Server.owner() ?: return; if (!::pages.isInitialized) return
+        always.launch(disk) { pages.drop(who, listOf(LIBRARIES, VIEWS)) }
+        // Home may not be in sight and fetch itself, as after a film. It is opened first the next time.
+        renewal?.cancel(); if (renew) renewal = always.launch(Dispatchers.Main) { delay(3000); if (!has("home")) renewHome() } }
+    private var renewal: Job? = null
     /** The folders of the person, as the server says now. When they are not those of before, nothing kept of them may be shown again. */
     fun folders(t: Ticket?, ids: List<String>) { if (t == null || !::pages.isInitialized) return
         always.launch(disk) { if (t.who != Server.owner()) return@launch

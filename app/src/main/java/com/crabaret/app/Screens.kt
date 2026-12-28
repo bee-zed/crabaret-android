@@ -1,6 +1,5 @@
 package com.crabaret.app
 
-import android.os.SystemClock
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -64,12 +63,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val FIELDS = "fields=Overview,Genres,PrimaryImageAspectRatio"
+const val FIELDS = "fields=Overview,Genres,PrimaryImageAspectRatio"
 /** What went wrong, in words, or null */
 private suspend fun attempt(work: suspend () -> Unit): String? = try { work(); null } catch (e: java.io.IOException) { words(e) } catch (e: org.json.JSONException) { "The server sent something this app does not understand." }
 suspend fun Page.load(work: suspend () -> Unit) { problem = attempt(work) }
@@ -125,9 +122,9 @@ val shade = Brush.verticalGradient(0f to Color(0x73060709), 0.35f to Color(0x400
 
 /** The libraries this app can show */
 fun libraries(all: List<Item>) = all.filter { it.collection in listOf("movies", "tvshows", "homevideos", "") }
-private fun kinds(view: Item) = when (view.collection) { "movies" -> "Movie"; "tvshows" -> "Series"; else -> "Movie,Series,Video" }
+fun kinds(view: Item) = when (view.collection) { "movies" -> "Movie"; "tvshows" -> "Series"; else -> "Movie,Series,Video" }
 /** Up to two rows for the titles watched last, the series for an episode. Rows with little in them are left out, and no title is in both. */
-private suspend fun because(titles: List<Item>): List<Shelf> {
+suspend fun because(titles: List<Item>): List<Shelf> {
     val out = titles.map { it.id }.toSet(); var first: Pair<Item, List<Item>>? = null; var bad: java.io.IOException? = null
     fun row(of: Item, l: List<Item>) = Shelf("Because you watched ${of.name}", l.take(20), false, of = of.id)
     for (t in titles) {
@@ -149,53 +146,15 @@ private suspend fun because(titles: List<Item>): List<Shelf> {
 @Composable
 fun Home(p: HomePage, nav: Nav) {
     var again by remember { mutableIntStateOf(0) }; val c = LocalContext.current
-    LaunchedEffect(Server.changes, again) { if (p.seen == Server.changes && p.shelves != null && again == 0) return@LaunchedEffect; p.problem = null; p.load { coroutineScope {
-        val views = async { Server.list("/UserViews?userId=${Server.userId}") }; val who = Server.token; val resume = async { Server.list("/UserItems/Resume?userId=${Server.userId}&limit=12&mediaTypes=Video&$FIELDS") }; val next = async { Server.list("/Shows/NextUp?userId=${Server.userId}&limit=12&enableResumable=false&$FIELDS") }
-        val all = views.await(); if (who == Server.token) Server.shared = all.map { it.id }; val v = libraries(all)
-        val latest = v.map { it to async { Server.list("/Items/Latest?userId=${Server.userId}&parentId=${it.id}&limit=16&$FIELDS") } }
-        if (p.spotlight.isEmpty() || p.library != Server.library) p.spotlight = Server.list("/Items?userId=${Server.userId}&recursive=true&includeItemTypes=Movie,Series&imageTypes=Backdrop&sortBy=Random&limit=6&$FIELDS").filter { it.backdrop != null }
-        // The same titles, with where the person is in them now
-        else { val now = Server.list("/Items?userId=${Server.userId}&ids=${p.spotlight.joinToString(",") { it.id }}&$FIELDS"); p.spotlight = p.spotlight.mapNotNull { old -> now.firstOrNull { it.id == old.id } } }
-        val liked = async { Server.list("/Items?userId=${Server.userId}&recursive=true&filters=IsFavorite&includeItemTypes=Movie,Series&sortBy=SortName&limit=20&$FIELDS") }
-        if (p.drawn == 0L || SystemClock.elapsedRealtime() - p.drawn > 300_000 || again > 0 || p.library != Server.library) {
-            val any = "/Items?userId=${Server.userId}&recursive=true&sortBy=Random&$FIELDS"
-            val pool = v.map { w -> w.id to async { Server.list("$any&parentId=${w.id}&includeItemTypes=${kinds(w)}&limit=36") } }
-            // A row with one or two titles says nothing about a genre
-            val genres = Server.list("/Genres?userId=${Server.userId}&includeItemTypes=Movie,Series&limit=24").map { g -> g.name to async { Server.get("$any&genreIds=${g.id}&includeItemTypes=Movie,Series&limit=20") } }
-                .map { (name, o) -> name to o.await() }.filter { (it.second.optJSONArray("Items")?.length() ?: 0) >= 3 }.sortedByDescending { it.second.optInt("TotalRecordCount") }.take(6)
-            p.pool = pool.associate { (id, l) -> id to l.await() }; p.genres = genres.map { (name, o) -> name to items(o.optJSONArray("Items")) }; p.drawn = SystemClock.elapsedRealtime(); p.library = Server.library
-        }
-        p.views = v
-        // The row of new titles leaves out what was watched, so the rest of each library follows it
-        val byLibrary = latest.flatMap { (w, l) -> val new = l.await(); val ids = new.map { it.id }.toSet(); listOf(Shelf("New in ${w.name}", new, false, w), Shelf("More from ${w.name}", p.pool[w.id].orEmpty().filter { it.id !in ids }.take(20), false, w)) }
-        p.shelves = (listOf(Shelf("Continue watching", resume.await(), true), Shelf("Next up", next.await(), true), Shelf("My favourites", liked.await(), false, of = LIKED)) + byLibrary + p.genres.map { (name, l) -> Shelf(name, l, false, of = GENRE) }).filter { it.items.isNotEmpty() }
-        p.seen = Server.changes
-    } } }
-    // On its own, so that the other rows neither wait for it nor fail with it
-    LaunchedEffect(Server.changes, again) { val now = Server.changes; if (p.becauseSeen == now && again == 0) return@LaunchedEffect
-        try {
-            // Many episodes of one series may come before the title watched before it
-            val titles = Server.list("/Items?userId=${Server.userId}&recursive=true&filters=IsPlayed&includeItemTypes=Movie,Episode&sortBy=DatePlayed&sortOrder=Descending&limit=100&enableTotalRecordCount=false")
-                .mapNotNull { if (!it.isEpisode) it else if (it.seriesId.isEmpty()) null else it.copy(id = it.seriesId, name = it.seriesName, type = "Series") }.distinctBy { it.id }.take(8)
-            val ids = titles.map { it.id }
-            if (ids != p.after || again > 0 || SystemClock.elapsedRealtime() - p.chosen > 300_000) { p.because = because(titles); p.after = ids; p.chosen = SystemClock.elapsedRealtime() }
-            p.becauseSeen = now
-        } catch (_: java.io.IOException) {} catch (_: org.json.JSONException) {}
-    }
-    // The rows the server proposes. On their own too, and without a word when they do not come. Who the server is may only be known after a moment.
+    // Each part first shows what was kept of the page, then asks on its own, so that one neither waits for another nor fails with it
+    LaunchedEffect(Server.changes, again) { p.restore("home", p::fill); if (p.seen == Server.changes && p.shelves != null && again == 0) return@LaunchedEffect; p.problem = null; val t = Kept.ticket(); p.load { p.rowsAndTop(t, again > 0) } }
+    LaunchedEffect(Server.changes, again) { p.restore("home", p::fill); if (p.becauseSeen != Server.changes || again != 0) p.likeWatched(Kept.ticket(), again > 0) }
+    // Who the server is may only be known after a moment
     val asked = proposes(Match.server)
-    LaunchedEffect(Server.changes, again, asked) { val now = Server.changes; if (!asked || p.proposedSeen == now && again == 0) return@LaunchedEffect
-        try { p.proposed = rows(Server.text("/Crabaret/Home/Rows?userId=${Server.userId}&$FIELDS")); p.proposedSeen = now }
-        // A server that does not have them yet is not asked again until something changes
-        catch (e: ServerError) { if (e.code == 404) { p.proposed = emptyList(); p.proposedSeen = now } } catch (_: java.io.IOException) {}
-        p.proposedKnown = true
-    }
-    // The episode each series above would start with. On its own as well.
-    LaunchedEffect(p.spotlight, Server.changes) { p.spotlight.filter { it.type == "Series" }.forEach { s ->
-        val e = try { startEpisode(s.id) } catch (_: java.io.IOException) { null } catch (_: org.json.JSONException) { null }
-        p.starts = p.starts + (s.id to e) } }
+    LaunchedEffect(Server.changes, again, asked) { p.restore("home", p::fill); if (asked && (p.proposedSeen != Server.changes || again != 0)) p.proposals(Kept.ticket()) }
+    LaunchedEffect(p.spotlight, Server.changes) { p.restore("home", p::fill); p.episodesToStart(Kept.ticket()) }
     val main = p.shelves; val shelves = main?.let { home(it, p.because, p.proposed, known = !asked || p.proposedKnown) }
-    if (shelves == null) { val e = p.problem; if (e != null) Problem(e) { again++ } else Center(); return }
+    if (shelves == null) { val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits(); return }
     LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 28.dp)) {
         item { if (p.spotlight.isNotEmpty()) OnArt { Spotlight(p, nav) } else Column(Modifier.statusBarsPadding().padding(start = Ui.side, end = FACE)) { Title("Home") } }
         if (p.views.isNotEmpty()) item { LazyRow(Modifier.padding(top = 18.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(p.views, { it.id }) { v -> Chip(v.name, false) { nav.open(v) } } } }
@@ -290,7 +249,7 @@ fun Library(p: LibraryPage, nav: Nav) {
         else Bar(p.name, nav) { if (p.total > 0) { Text("${p.total}", color = Ui.faint); More(p.name, listOf(Option("Select", Icons.selectAll) { p.selection.begin() }), false) } }
         if (!p.selection.on && view != null) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sorts) { n, s -> Chip(s.first, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
         val e = p.problem
-        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { if (p.held) again++ else run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } else if (e != null) Text(e, Modifier.tap { again++; p.asked = ask + KEPT }, color = Ui.negative) }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> p.Nothing() }
+        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { if (p.held) again++ else run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } else if (e != null) Text(e, Modifier.tap { again++; p.asked = ask + KEPT }, color = Ui.negative) }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> p.Waits() }
     }
 }
 @Composable
@@ -333,7 +292,7 @@ fun Details(p: DetailsPage, nav: Nav) {
     // All of it again: a page that came only in part counts as fetched until it is told otherwise
     fun reload() { p.problem = null; p.lost = null; p.full = false; again++; retry++ }
     val i = p.item
-    if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Nothing() }; return }
+    if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits() }; return }
     val asking = rememberAsking(p)
     val f = LocalFrame.current; val high = if (i.backdrop == null && i.wide == null) 210.dp else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
     val series = i.type == "Series"; val all = p.episodes; val what = if (!series) i else if (all == null) p.next else startOf(all, p.next)
