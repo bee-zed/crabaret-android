@@ -82,6 +82,8 @@ object Hub {
 }
 
 /** Something that is being saved: it goes on when the page is left, and says how it ended */
+/** Why a new password will not do, or null. [again]: what was typed the second time, where that is asked for. */
+fun passwordProblem(new: String, again: String? = null) = if (new.length < 4) "Use a password of at least 4 characters." else if (again != null && again != new) "Password and password confirmation must match." else null
 class Work { var busy by mutableStateOf(false); var said by mutableStateOf<String?>(null); var bad by mutableStateOf(false)
     fun say(s: String, wrong: Boolean = true) { said = s; bad = wrong }
     fun go(done: String = "Settings saved.", then: () -> Unit = {}, work: suspend () -> String?) { if (busy) return; busy = true; said = null; Secrets.hide()
@@ -233,7 +235,8 @@ private fun Profile(p: SettingPage) {
     Ended(p.work)
     Save(p.work, "Save password", !t["new"].isNullOrEmpty()) {
         val new = t["new"].orEmpty()
-        if (new.length < 4) p.work.say("Use a password of at least 4 characters.") else if (new != t["same"].orEmpty()) p.work.say("Password and password confirmation must match.")
+        val wrong = passwordProblem(new, t["same"].orEmpty())
+        if (wrong != null) p.work.say(wrong)
         else p.work.go("Password saved. Other devices of yours must sign in again.", { listOf("old", "new", "same").forEach(t::remove) }) {
             // Jellyfin only checks an administrator's old password when it is told whose password it is
             try { Server.post("/Users/Password" + if (old) "?userId=${Server.userId}" else "", JSONObject().put("CurrentPw", t["old"].orEmpty()).put("NewPw", new)) } catch (e: ServerError) { if (e.code == 403 && "not allowed" !in e.said) throw ServerError(400, if (old) "The current password is not right." else "") else throw e }; null }
@@ -359,7 +362,8 @@ private fun Person(p: SettingPage, nav: Nav) {
     Rows { Toggle("Administrator", if (me) "You cannot take this from yourself." else "Can change the server's settings and users.", admin, !me) { t["admin"] = "$it" } }
     Ended(p.work)
     if (!me || two) Save(p.work, if (u == null) "Add" else "Save", if (u == null) (if (two) login else name).isNotBlank() && password.isNotEmpty() else (admin != was || password.isNotEmpty() || renamed) && !(two && (login.isBlank() || name.isBlank()))) {
-        if (password.isNotEmpty() && password.length < 4) p.work.say("Use a password of at least 4 characters.")
+        val wrong = if (password.isEmpty()) null else passwordProblem(password)
+        if (wrong != null) p.work.say(wrong)
         else p.work.go("", ::leave) {
             val x = u ?: JSONObject(try { Server.post("/Users/New", JSONObject().put("Password", password).apply { if (two) put("Username", login).put("Email", mail); if (!two || name.isNotBlank()) put("Name", name.trim()) }) } catch (e: ServerError) { if (e.code == 400 && e.said.isEmpty()) throw ServerError(400, "The server did not accept this name. Perhaps it is taken.") else throw e }).also { made = it }; val id = x.getString("Id"); val policy = x.getJSONObject("Policy")
             if (u != null && renamed) { val c = changed(u, "Username" to login, "Name" to name, "Email" to mail); Server.post("/Users/$id", c); c.keys().forEach { u.put(it, c.get(it)) }; if (me) Server.look() }

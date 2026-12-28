@@ -214,7 +214,7 @@ private fun Join(first: Boolean, back: (String?, Boolean) -> Unit) {
     val run = rememberCoroutineScope(); val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     BackHandler { if (first) Server.leave() else back(null, false) }
     fun go() { if (busy || user.isBlank()) return
-        problem = if (password.length < 4) "Use a password of at least 4 characters." else if (password != again) "The two passwords are not the same." else null
+        problem = passwordProblem(password, again)
         if (problem != null) return; busy = true; keys?.hide(); Secrets.hide()
         run.launch { var made = false
             try { val waits = Server.join(first, user.trim(), password, name.trim(), mail.trim()); made = true; if (waits) back("Your account was made. You can sign in once an administrator has approved it.", true) else Server.signIn(user.trim(), password) } catch (e: Exception) { if (made) back("The account was made. Sign in with it.", true) else if (e is ServerError && e.code == 403) back(words(e), false) else problem = words(e) }
