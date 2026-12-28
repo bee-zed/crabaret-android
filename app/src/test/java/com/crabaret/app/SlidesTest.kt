@@ -17,10 +17,15 @@ class SlidesTest {
     @Test fun `the picture grows slowly as in the web app`() {
         assertEquals(1.02f, zoom(0), 1e-5f); assertEquals(1.07625f, zoom(SLIDE_MS), 1e-5f); assertEquals(1.12f, zoom(ZOOM_MS), 1e-5f); assertEquals(1.12f, zoom(60_000), 1e-5f)
     }
-    @Test fun `the next one comes after its time, and after the last the first`() {
+    @Test fun `the next page comes after its time, also after the last suggestion`() {
         val s = Slides(0); s.run(SLIDE_MS - 100); assertNull(s.next(3)); s.run(100); assertEquals(1, s.next(3))
-        s.show(2); assertNull(s.next(3)); s.run(SLIDE_MS); assertEquals(0, s.next(3))
+        s.show(2); assertNull(s.next(3)); s.run(SLIDE_MS); assertEquals(3, s.next(3))
     }
+    @Test fun `a tapped line is reached by the shorter way round`() {
+        assertEquals(listOf(0, 1, 2, 3, -2, -1), (0..5).map { near(it, 6) }); assertEquals(listOf(-1, -2, 3, 2, 1), (-1 downTo -5).map { near(it, 6) })
+        assertEquals(listOf(0, 1, 2, -2, -1), (0..4).map { near(it, 5) }); assertEquals(listOf(0, 1), (0..1).map { near(it, 2) }); assertEquals(0, near(6, 6))
+    }
+    @Test fun `the pages start on the first suggestion and are plenty`() { for (count in 2..12) assertEquals(0, (count * ROUNDS / 2) % count); assertTrue(6 * ROUNDS / 2 * SLIDE_MS > 12 * 3_600_000L) }
     @Test fun `one suggestion alone stays, and its picture stops growing`() { val s = Slides(0); s.run(ZOOM_MS - 100); assertFalse(s.full); s.run(100); assertTrue(s.full); assertNull(s.next(1)) }
     @Test fun `a long gap between two frames counts only a little`() { val s = Slides(0); s.pass(3_600_000); assertEquals(100L, s.time); s.pass(-5); assertEquals(100L, s.time) }
     @Test fun `a tap on another line moves there and its time starts anew`() {

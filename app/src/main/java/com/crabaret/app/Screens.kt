@@ -175,7 +175,9 @@ fun Home(p: HomePage, nav: Nav) {
 }
 @Composable
 private fun Spotlight(p: HomePage, nav: Nav) {
-    val all = p.spotlight; val c = LocalContext.current; val pages = rememberPagerState { all.size }; val f = LocalFrame.current
+    val all = p.spotlight; val c = LocalContext.current; val f = LocalFrame.current
+    // The same suggestions over and over, so that after the last the first comes in from the right like any other. With only as many pages as suggestions, the pager ran back over all of them.
+    val round = if (all.size > 1) all.size * ROUNDS else 1; val pages = rememberPagerState(if (all.size > 1) round / 2 else 0) { round }; val shown = pages.currentPage % all.size.coerceAtLeast(1)
     // Where the window is low, the first row below must still be in sight
     val high = if (f.low) (f.height * 0.66f).coerceIn(230f, 300f).dp else if (f.narrow) (LocalConfiguration.current.screenHeightDp * 0.68f).coerceIn(300f, 620f).dp else (f.height * 0.56f).coerceIn(300f, 560f).dp
     val slides = remember { Slides(pages.currentPage) }; val scope = rememberCoroutineScope(); val owner = LocalLifecycleOwner.current
@@ -184,6 +186,8 @@ private fun Spotlight(p: HomePage, nav: Nav) {
     // As in the web app, it waits while a keyboard or a remote control points into it
     var held by remember { mutableStateOf(false) }
     val dragged by pages.interactionSource.collectIsDraggedAsState(); LaunchedEffect(dragged) { if (dragged) slides.restart() }
+    // When the number of suggestions changes, the shown page may stand at an end of the pages: back to the middle, on the same suggestion
+    LaunchedEffect(round) { if (all.size > 1 && (pages.currentPage < all.size || pages.currentPage >= round - all.size)) pages.scrollToPage(round / 2 + shown) }
     // Only while Home is in front: elsewhere this is gone, and behind the player or another app it stops
     LaunchedEffect(all.size, moving, owner) { if (!moving) return@LaunchedEffect
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -198,12 +202,12 @@ private fun Spotlight(p: HomePage, nav: Nav) {
                 if (held) continue
                 slides.pass(passed)
                 // Apart, so that a finger that stops the movement does not stop the time with it
-                slides.next(all.size)?.let { n -> scope.launch(start = CoroutineStart.UNDISPATCHED) { pages.animateScrollToPage(n) } }
+                slides.next(all.size)?.let { n -> scope.launch(start = CoroutineStart.UNDISPATCHED) { if (n < round) pages.animateScrollToPage(n) else pages.scrollToPage(round / 2 + n % all.size) } }
             }
         }
     }
     Box(Modifier.fillMaxWidth().height(high).onFocusChanged { held = it.hasFocus }) {
-        HorizontalPager(pages, Modifier.fillMaxSize()) { n -> val i = all[n]
+        HorizontalPager(pages, Modifier.fillMaxSize()) { n -> val i = all[n % all.size]
             // A tap anywhere on the picture opens it, but it is no stop for a keyboard: that stop had no outline, and the suggestions waited with nothing to show why. "More info" does the same and has one.
             Box(Modifier.fillMaxSize().pointerInput(i, nav) { detectTapGestures { nav.open(i) } }) {
                 Box(Modifier.fillMaxSize().clipToBounds()) { Picture(i.backdrop, Modifier.fillMaxSize().graphicsLayer { val z = if (moving) slides.scale(n) else 1f; scaleX = z; scaleY = z; transformOrigin = TransformOrigin(0.62f, 0.4f) }) }
@@ -218,12 +222,12 @@ private fun Spotlight(p: HomePage, nav: Nav) {
             }
         }
         // Each line can be tapped on a place 48 dp high, and the places touch, so that a near miss opens nothing
-        if (all.size > 1) Row(Modifier.align(Alignment.BottomStart).padding(start = Ui.side - 3.dp).selectableGroup()) { all.forEachIndexed { n, i -> val here = n == pages.currentPage; val words = "${i.name}, ${n + 1} of ${all.size}"
+        if (all.size > 1) Row(Modifier.align(Alignment.BottomStart).padding(start = Ui.side - 3.dp).selectableGroup()) { all.forEachIndexed { n, i -> val here = n == shown; val words = "${i.name}, ${n + 1} of ${all.size}"
             Box(Modifier.width(if (here) 50.dp else 34.dp).height(48.dp).semantics { contentDescription = words; selected = here }
-                .tap(role = Role.Tab) { slides.tap(n); scope.launch { pages.animateScrollToPage(n) } }
+                .tap(role = Role.Tab) { val to = pages.currentPage + near(n - shown, all.size); slides.tap(to); scope.launch { pages.animateScrollToPage(to) } }
                 .drawBehind { val gap = 3.dp.toPx(); val at = Offset(gap, size.height - 16.dp.toPx()); val line = Size(size.width - 2 * gap, 4.dp.toPx()); val round = CornerRadius(line.height / 2)
                     drawRoundRect(Color(0x57FFFFFF), at, line, round)
-                    val part = fill(n, pages.currentPage, if (slides.page == pages.currentPage) slides.time else 0L, moving)
+                    val part = fill(n, shown, if (slides.page == pages.currentPage) slides.time else 0L, moving)
                     if (part > 0f) clipRect(right = at.x + line.width * part) { drawRoundRect(Color.White, at, line, round) } }) } }
     }
 }
