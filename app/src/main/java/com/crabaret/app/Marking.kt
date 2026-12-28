@@ -16,9 +16,10 @@ fun Watching.watched(id: String, on: Boolean, which: (Item) -> Boolean) {
     always.launch(Dispatchers.Main) { try { if (on) Server.post("/UserPlayedItems/$id?userId=${Server.userId}", null) else Server.delete("/UserPlayedItems/$id?userId=${Server.userId}"); Server.changes++ }
         catch (e: java.io.IOException) { if (own != null) item = own; episodes = episodes?.map { old[it.id] ?: it }; problem = words(e) } finally { marking -= id } }
 }
-/** The heart of what the page is about */
-fun Watching.favourite(on: Boolean) { val i = item ?: return
-    always.launch(Dispatchers.Main) { try { val path = "/UserFavoriteItems/${i.id}?userId=${Server.userId}"; if (on) Server.post(path, null) else Server.delete(path); Server.changes++ } catch (e: java.io.IOException) { problem = words(e) } } }
+/** The heart of what the page is about: shown at once, and taken back when the server did not accept it, as in the player */
+fun Watching.favourite(on: Boolean) { val i = item ?: return; item = i.copy(favorite = on); problem = null
+    always.launch(Dispatchers.Main) { try { val path = "/UserFavoriteItems/${i.id}?userId=${Server.userId}"; if (on) Server.post(path, null) else Server.delete(path); Server.changes++ }
+        catch (e: java.io.IOException) { if (item?.id == i.id) item = item?.copy(favorite = !on); problem = words(e) } } }
 
 /** Marking a whole series or season asks first when it changes more than 3 episodes */
 class Asking(private val page: Watching) {
