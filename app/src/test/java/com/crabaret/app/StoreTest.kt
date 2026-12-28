@@ -80,4 +80,9 @@ class StoreTest {
         assertNull(read(ann)); assertEquals(0, pages.used()); pages.drop(ann); pages.only(ann)
         pages.write(ann, "home", body("B"), now); assertEquals("B", read(ann))
     }
+    @Test fun `an answer is not kept after a change, a drop or a sign-out`() {
+        val asked = Ticket(ann, 3, 7)
+        assertEquals(asked, Ticket(ann, 3, 7))
+        listOf(Ticket(ann, 4, 7), Ticket(ann, 3, 8), Ticket(ben, 3, 7), Ticket(far, 3, 7), null).forEach { assertFalse("$it", asked == it) }
+    }
 }

@@ -31,7 +31,7 @@ fun LibrariesPage.fill(o: JSONObject) {
     val l = o.items("all"); val s = o.each("scenes") { it.getString("id") to (it.art("art") ?: throw JSONException("no picture")) }
     if (all == null) { scenes.putAll(s); all = l }
 }
-fun LibrariesPage.keep(t: Kept.Ticket?) { val l = all ?: return; val s = scenes.toList(); Kept.put(t, "libraries") { JSONObject().add("all", l).put("scenes", list(s) { JSONObject().put("id", it.first).add("art", it.second) }) } }
+fun LibrariesPage.keep(t: Ticket?) { val l = all ?: return; val s = scenes.toList(); Kept.put(t, "libraries") { JSONObject().add("all", l).put("scenes", list(s) { JSONObject().put("id", it.first).add("art", it.second) }) } }
 
 // ---- a library's first part
 
@@ -39,7 +39,7 @@ fun LibrariesPage.keep(t: Kept.Ticket?) { val l = all ?: return; val s = scenes.
 const val KEPT = "kept"
 val LibraryPage.held get() = asked.endsWith(KEPT)
 fun LibraryPage.fill(o: JSONObject, ask: String) { val l = o.items("items"); val n = o.getInt("total"); if (all.isEmpty()) { all = l; total = n; asked = ask + KEPT } }
-fun keepLibrary(t: Kept.Ticket?, key: String, first: List<Item>, total: Int) = Kept.put(t, key) { JSONObject().add("items", first).put("total", total) }
+fun keepLibrary(t: Ticket?, key: String, first: List<Item>, total: Int) = Kept.put(t, key) { JSONObject().add("items", first).put("total", total) }
 
 // ---- a film, a series, an episode
 
@@ -50,7 +50,7 @@ fun DetailsPage.fill(o: JSONObject) {
     item = i; next = n; similar = like; seasons = s; if (episodes == null) episodes = e; old = true
 }
 /** Only when all of the page is as of now: what was asked before something changed is not kept */
-fun DetailsPage.keep(t: Kept.Ticket?) {
+fun DetailsPage.keep(t: Ticket?) {
     val i = item ?: return
     if (t == null || !full || seen != t.changes || (i.type == "Series" || i.seriesId.isNotEmpty()) && listed != t.changes) return
     val n = next; val like = similar; val s = seasons; val e = episodes
@@ -66,7 +66,7 @@ fun SeasonPage.fill(o: JSONObject) {
     if (full || episodes != null) return
     seasons = s; item = i; episodes = e; if (show == null) { show = of; old = true }; next = n
 }
-fun SeasonPage.keep(t: Kept.Ticket?) {
+fun SeasonPage.keep(t: Ticket?) {
     val i = item ?: return; val e = episodes ?: return
     val s = seasons; val of = show; val n = next
     Kept.put(t, kept) { JSONObject().add("seasons", s).add("item", i).add("episodes", e).add("show", of).add("next", n) }

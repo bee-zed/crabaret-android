@@ -33,7 +33,7 @@ class Ahead(val spotlight: List<Item>, val pool: Map<String, List<Item>>, val ge
 private suspend fun starts(titles: List<Item>): Map<String, Item?> = titles.filter { it.type == "Series" }.associate { it.id to startEpisode(it.id) }
 
 /** The app's own rows and the suggestions at the top. [again]: the person asked for it once more. */
-suspend fun HomePage.rowsAndTop(t: Kept.Ticket?, again: Boolean) = coroutineScope {
+suspend fun HomePage.rowsAndTop(t: Ticket?, again: Boolean) = coroutineScope {
     val views = async { Server.list("/UserViews?${me()}") }; val who = Server.token
     val resume = async { Server.list("/UserItems/Resume?${me()}&limit=12&mediaTypes=Video&$FIELDS") }; val next = async { Server.list("/Shows/NextUp?${me()}&limit=12&enableResumable=false&$FIELDS") }
     val all = views.await(); if (who == Server.token) Server.shared = all.map { it.id }; Kept.folders(t, all.map { it.id }); val v = libraries(all)
@@ -51,7 +51,7 @@ suspend fun HomePage.rowsAndTop(t: Kept.Ticket?, again: Boolean) = coroutineScop
 }
 
 /** "Because you watched". Without a word when it does not come. */
-suspend fun HomePage.likeWatched(t: Kept.Ticket?, again: Boolean) {
+suspend fun HomePage.likeWatched(t: Ticket?, again: Boolean) {
     val now = Server.changes
     try {
         // Many episodes of one series may come before the title watched before it
@@ -64,7 +64,7 @@ suspend fun HomePage.likeWatched(t: Kept.Ticket?, again: Boolean) {
 }
 
 /** The rows the server proposes. Without a word when they do not come. */
-suspend fun HomePage.proposals(t: Kept.Ticket?) {
+suspend fun HomePage.proposals(t: Ticket?) {
     val now = Server.changes
     try { proposed = rows(Server.text("/Crabaret/Home/Rows?${me()}&$FIELDS")); proposedSeen = now }
     // A server that does not have them yet is not asked again until something changes
@@ -73,7 +73,7 @@ suspend fun HomePage.proposals(t: Kept.Ticket?) {
 }
 
 /** The episode each series at the top would start with */
-suspend fun HomePage.episodesToStart(t: Kept.Ticket?) {
+suspend fun HomePage.episodesToStart(t: Ticket?) {
     spotlight.filter { it.type == "Series" }.forEach { s ->
         try { starts = starts + (s.id to startEpisode(s.id)) }
         // What was known stays. Else the button leads to the series.
@@ -82,7 +82,7 @@ suspend fun HomePage.episodesToStart(t: Kept.Ticket?) {
 }
 
 /** Only when the whole page is as of now: a row asked for before something changed is not kept */
-fun HomePage.keep(t: Kept.Ticket?) {
+fun HomePage.keep(t: Ticket?) {
     val p = parts ?: return
     if (t == null || seen != t.changes || becauseSeen != t.changes || proposes(Match.server) && proposedSeen != t.changes) return
     val a = ahead?.takeIf { it.changes == t.changes }

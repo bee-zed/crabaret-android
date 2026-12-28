@@ -27,10 +27,10 @@ object Kept {
 
     fun begin(c: Context) { pages = Pages(File(c.cacheDir, "pages")); val who = Server.owner(); always.launch(disk) { pages.only(who); pages.trim(now) } }
 
-    /** Taken before the server is asked: an answer is only kept when meanwhile nothing has changed and nobody has signed out */
-    class Ticket(val who: Owner, val changes: Int)
-    fun ticket(): Ticket? = Server.owner()?.let { Ticket(it, Server.changes) }
-    private fun Ticket.holds() = who == Server.owner() && changes == Server.changes
+    /** Goes up with each drop, also with those that no change goes with, as when a film begins */
+    @Volatile private var turn = 0
+    fun ticket(): Ticket? = Server.owner()?.let { Ticket(it, Server.changes, turn) }
+    private fun Ticket.holds() = this == ticket()
 
     suspend fun read(key: String): JSONObject? { if (!::pages.isInitialized) return null; val who = Server.owner() ?: return null; return withContext(disk) { pages.read(who, key, now)?.takeIf { who == Server.owner() } } }
     /** [body] is made on another thread, so it may only use what does not change */
@@ -39,7 +39,7 @@ object Kept {
     fun forget(key: String) { val who = Server.owner() ?: return; if (::pages.isInitialized) always.launch(disk) { pages.forget(who, key) } }
 
     /** Something was watched, marked or changed: what was kept before must not be shown after it */
-    fun changed(renew: Boolean = true) { val who = Server.owner() ?: return; if (!::pages.isInitialized) return
+    fun changed(renew: Boolean = true) { turn++; val who = Server.owner() ?: return; if (!::pages.isInitialized) return
         always.launch(disk) { pages.drop(who, listOf(LIBRARIES, VIEWS)) }
         // Home may not be in sight and fetch itself, as after a film. It is opened first the next time.
         renewal?.cancel(); if (renew) renewal = always.launch(Dispatchers.Main) { delay(3000); if (!has("home")) renewHome() } }
@@ -51,9 +51,9 @@ object Kept {
             if (pages.read(t.who, VIEWS, now)?.optString("ids").let { it != null && it != all }) pages.drop(t.who)
             pages.write(t.who, VIEWS, JSONObject().put("ids", all), now) } }
     /** Signed out, or the person's rights have changed */
-    fun drop(who: Owner?) { if (who != null && ::pages.isInitialized) always.launch(disk) { pages.drop(who) } }
+    fun drop(who: Owner?) { turn++; if (who != null && ::pages.isInitialized) always.launch(disk) { pages.drop(who) } }
     fun dropServer(id: String) { if (id.isNotEmpty() && ::pages.isInitialized) always.launch(disk) { pages.dropServer(id) } }
 
     suspend fun used(): Long = withContext(disk) { pages.used() }
-    suspend fun clear() = withContext(disk) { pages.clear() }
+    suspend fun clear() { turn++; withContext(disk) { pages.clear() } }
 }

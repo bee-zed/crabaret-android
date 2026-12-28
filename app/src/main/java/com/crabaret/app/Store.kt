@@ -11,6 +11,10 @@ import java.security.MessageDigest
 /** Whose pages: the server's own id and the person's id on it */
 data class Owner(val server: String, val user: String)
 
+/** Taken before the server is asked. [changes]: how often something was watched or marked; [turn]: how often what was kept has been dropped.
+ *  The answer is only kept when all of it is still so. */
+data class Ticket(val who: Owner, val changes: Int, val turn: Int)
+
 /** Raise when what is written changes its meaning: files of another number are not read */
 private const val FORMAT = 1
 /** Text takes little: room for the pages of many titles */
