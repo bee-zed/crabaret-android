@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
@@ -34,7 +35,8 @@ object Kept {
 
     suspend fun read(key: String): JSONObject? { if (!::pages.isInitialized) return null; val who = Server.owner() ?: return null; return withContext(disk) { pages.read(who, key, now)?.takeIf { who == Server.owner() } } }
     /** [body] is made on another thread, so it may only use what does not change */
-    fun put(t: Ticket?, key: String, body: () -> JSONObject) { if (t == null || !::pages.isInitialized) return; always.launch(disk) { if (t.holds()) pages.write(t.who, key, body(), now) } }
+    /** A page that cannot be written down, as with a number no JSON can hold, is not kept: nothing here may end the app. */
+    fun put(t: Ticket?, key: String, body: () -> JSONObject) { if (t == null || !::pages.isInitialized) return; always.launch(disk) { if (t.holds()) try { pages.write(t.who, key, body(), now) } catch (_: JSONException) {} } }
     suspend fun has(key: String): Boolean { val who = Server.owner() ?: return false; return ::pages.isInitialized && withContext(disk) { pages.has(who, key) } }
     fun forget(key: String) { val who = Server.owner() ?: return; if (::pages.isInitialized) always.launch(disk) { pages.forget(who, key) } }
 
@@ -54,6 +56,6 @@ object Kept {
     fun drop(who: Owner?) { turn++; if (who != null && ::pages.isInitialized) always.launch(disk) { pages.drop(who) } }
     fun dropServer(id: String) { if (id.isNotEmpty() && ::pages.isInitialized) always.launch(disk) { pages.dropServer(id) } }
 
-    suspend fun used(): Long = withContext(disk) { pages.used() }
-    suspend fun clear() { turn++; withContext(disk) { pages.clear() } }
+    suspend fun used(): Long = if (!::pages.isInitialized) 0 else withContext(disk) { pages.used() }
+    suspend fun clear() { turn++; if (::pages.isInitialized) withContext(disk) { pages.clear() } }
 }
