@@ -15,6 +15,7 @@ Crabaret is a separate project and is not made or endorsed by the Jellyfin team.
 - Looking for a newer version of the app once a day, and installing it after a press (see "Updates")
 - About: version, licence, source, and all parts with their licences
 - Home, libraries with sorting, film and series pages, seasons, search, favourites
+- Until a picture is there, a blurred likeness of it stands in its place, when the server sends one (BlurHash: Jellyfin, and Crabaret Server from 0.4.6). Title logos, faces and the pictures offered by Identify have none
 - A series lists its seasons; each season has a page of its own, with arrows to the one before and after and a list to jump to any. The page of an episode leads to the ones before and after it, across seasons
 - What was begun shows "Resume" with "Start from the beginning" beside it, on Home and on every page
 - Marking as watched and as not watched: a film, an episode, a season or a whole series. It asks first when more than three episodes change
@@ -115,6 +116,7 @@ adb -s <name> install -r app/build/outputs/apk/release/app-release.apk
 | --- | --- |
 | `Server.kt` | Finding the server, signing in, requests, what an item is |
 | `Pictures.kt` | Loading and keeping pictures |
+| `Blur.kt` | The blurred placeholder shown until a picture is there (BlurHash) |
 | `Look.kt` | Colours for dark and light, text, icons, buttons, fields |
 | `MainActivity.kt` | Navigation, connecting, signing in, making an account |
 | `Servers.kt` | The lists of used and found servers |
