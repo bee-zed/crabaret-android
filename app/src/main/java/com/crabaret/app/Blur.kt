@@ -1,5 +1,7 @@
 package com.crabaret.app
 
+import android.graphics.Bitmap
+import android.util.LruCache
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -49,3 +51,15 @@ fun blurPixels(hash: String, w: Int, h: Int): IntArray? {
 
 /** The size a placeholder is worked out in: the shape of its picture ([shape] is width by height), 32 pixels on the longer side. The screen stretches it. */
 fun blurSize(shape: Float): Pair<Int, Int> = if (shape >= 1) 32 to (32 / shape).roundToInt().coerceAtLeast(1) else (32 * shape).roundToInt().coerceAtLeast(1) to 32
+
+/** The placeholders worked out so far */
+object Blurs {
+    private val memory = LruCache<String, Bitmap>(500)
+    private fun key(hash: String, size: Pair<Int, Int>) = "${size.first}x${size.second} $hash"
+    fun ready(art: Art): Bitmap? = art.blur?.let { memory.get(key(it, blurSize(art.shape))) }
+    fun make(art: Art): Bitmap? {
+        val hash = art.blur ?: return null; val size = blurSize(art.shape); val (w, h) = size
+        val pixels = blurPixels(hash, w, h) ?: return null
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).also { memory.put(key(hash, size), it) }
+    }
+}

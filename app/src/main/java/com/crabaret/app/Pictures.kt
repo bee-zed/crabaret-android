@@ -78,22 +78,28 @@ object Pictures {
 fun Picture(path: String?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, align: Alignment = Alignment.Center, words: String? = null, none: @Composable () -> Unit = {}) =
     Picture(path?.let { Art(it) }, modifier, scale, align, words, none)
 
+/** The picture fades in over its placeholder, which is there at once. A picture still in memory is simply there. */
 @Composable
 fun Picture(art: Art?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, align: Alignment = Alignment.Center, words: String? = null, none: @Composable () -> Unit = {}) {
     val path = art?.path
     var width by remember { mutableIntStateOf(0) }
     var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+    var blur by remember(path) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(path) { mutableStateOf(path == null) }
     val show = remember(path) { Animatable(0f) }
     LaunchedEffect(path, width) {
-        if (path == null || width == 0) return@LaunchedEffect
+        if (art == null || path == null || width == 0) return@LaunchedEffect
         val at = Pictures.ready(path, width)
-        if (at != null) { bitmap = at; show.snapTo(1f); return@LaunchedEffect }
+        if (at != null) { bitmap = at; show.snapTo(1f); blur = null; return@LaunchedEffect }
+        // Before the loading, where it might wait for other pictures
+        if (bitmap == null && art.blur != null) blur = Blurs.ready(art) ?: withContext(Dispatchers.Default) { Blurs.make(art) }
         val b = Pictures.load(path, width)
-        if (b == null) failed = true else { bitmap = b; show.animateTo(1f, tween(240)) }
+        if (b == null) failed = true else { bitmap = b; show.animateTo(1f, tween(240)); blur = null }
     }
     Box(modifier.onSizeChanged { width = it.width }, propagateMinConstraints = true) {
-        val b = bitmap
+        val b = bitmap; val under = blur
+        // Gone once the picture has faded in, and when it cannot be loaded: then the fallback stands alone
+        if (under != null && (b != null || !failed)) Image(remember(under) { under.asImageBitmap() }, null, Modifier, align, scale)
         if (b != null) Image(remember(b) { b.asImageBitmap() }, words, Modifier.graphicsLayer { alpha = show.value }, align, scale)
         else if (failed) Box(contentAlignment = Alignment.Center) { none() }
     }
