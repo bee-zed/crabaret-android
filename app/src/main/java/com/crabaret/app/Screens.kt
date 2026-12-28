@@ -94,8 +94,8 @@ fun Card(i: Item, wide: Boolean, modifier: Modifier = Modifier, s: Selection? = 
 }
 @Composable
 private fun ShelfRow(s: Shelf, nav: Nav) {
-    val more = s.view
-    Row(Modifier.fillMaxWidth().then(if (more != null) Modifier.tap { nav.open(more) } else Modifier).padding(start = Ui.side, end = Ui.side, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text(s.name, Modifier.semantics { heading() }, 19.sp, 700, leading = 1.2f, tight = true); if (more != null) { Spacer(Modifier.width(4.dp)); Icon(Icons.next, 17.dp, Ui.faint) } }
+    val more: (() -> Unit)? = s.view?.let { v -> { nav.open(v) } } ?: s.more?.let { q -> { nav.open(LibraryPage(s.name, q)) } }
+    Row(Modifier.fillMaxWidth().then(if (more != null) Modifier.tap(does = more) else Modifier).padding(start = Ui.side, end = Ui.side, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text(s.name, Modifier.semantics { heading() }, 19.sp, 700, leading = 1.2f, tight = true); if (more != null) { Spacer(Modifier.width(4.dp)); Icon(Icons.next, 17.dp, Ui.faint) } }
     LazyRow(contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.items, { it.id }) { i -> Card(i, s.wide, Modifier.width(if (s.wide) 214.dp else 124.dp)) { nav.open(i) } } }
 }
 private fun facts(i: Item) = listOfNotNull(i.year.takeIf { it > 0 }?.toString(), i.official.ifEmpty { null }, length(i.ticks).ifEmpty { null }, i.height.takeIf { it > 0 }?.let { if (it > 1440) "4K" else if (it > 1080) "1440p" else if (it > 720) "1080p" else if (it > 480) "720p" else "SD" })
@@ -221,8 +221,10 @@ private fun Posters(all: List<Item>, state: LazyGridState, nav: Nav, s: Selectio
 }
 @Composable
 fun Library(p: LibraryPage, nav: Nav) {
-    val run = rememberCoroutineScope(); val kind = kinds(p.view)
-    val ask = "/Items?userId=${Server.userId}&parentId=${p.view.id}&recursive=true&includeItemTypes=$kind&${sorts[p.sort].second}${if (p.unwatched) "&filters=IsUnplayed" else ""}&fields=PrimaryImageAspectRatio"
+    val run = rememberCoroutineScope(); val view = p.view
+    // A row's query says itself what is in it and in which order, so there is nothing to choose
+    val which = if (view == null) p.query else "parentId=${view.id}&recursive=true&includeItemTypes=${kinds(view)}&${sorts[p.sort].second}${if (p.unwatched) "&filters=IsUnplayed" else ""}"
+    val ask = "/Items?userId=${Server.userId}&$which&fields=PrimaryImageAspectRatio"
     var busy by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
     suspend fun part(fresh: Boolean) { if (busy) return; busy = true; try { p.load {
         // As many as were there, so that one keeps the place after marking
@@ -234,10 +236,10 @@ fun Library(p: LibraryPage, nav: Nav) {
         BackHandler(p.selection.on) { p.selection.end() }
         // All of them, also those further down that are not loaded yet
         if (p.selection.on) SelectionBar(p.selection) { run.launch { p.load { p.selection.all(Server.list(ask)) } } }
-        else Bar(p.view.name, nav) { if (p.total > 0) { Text("${p.total}", color = Ui.faint); More(p.view.name, listOf(Option("Select", Icons.selectAll) { p.selection.begin() }), false) } }
-        if (!p.selection.on) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sorts) { n, s -> Chip(s.first, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
+        else Bar(p.name, nav) { if (p.total > 0) { Text("${p.total}", color = Ui.faint); More(p.name, listOf(Option("Select", Icons.selectAll) { p.selection.begin() }), false) } }
+        if (!p.selection.on && view != null) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sorts) { n, s -> Chip(s.first, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
         val e = p.problem
-        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else "This library is empty.", color = Ui.muted) }; else -> Center() }
+        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> Center() }
     }
 }
 @Composable

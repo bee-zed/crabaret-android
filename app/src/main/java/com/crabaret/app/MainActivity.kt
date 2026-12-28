@@ -93,7 +93,11 @@ class SearchPage : Page() { var text by mutableStateOf(""); var found by mutable
 class FavouritesPage : Page() { var all by mutableStateOf<List<Item>?>(null) }
 class SettingsPage : Page() { /** What stands beside the list when nothing was chosen yet */
     val first = SettingPage(Section.Profile) }
-class LibraryPage(val view: Item) : Page() { var all by mutableStateOf<List<Item>>(emptyList()); var total by mutableIntStateOf(-1); var sort by mutableIntStateOf(0); var unwatched by mutableStateOf(false); var asked = ""; val selection = Selection() }
+/** All of a library ([view]), or all of one of the server's rows ([query], as in its "More") */
+class LibraryPage private constructor(val name: String, val view: Item?, val query: String?) : Page() {
+    constructor(view: Item) : this(view.name, view, null)
+    constructor(name: String, query: String) : this(name, null, query)
+    var all by mutableStateOf<List<Item>>(emptyList()); var total by mutableIntStateOf(-1); var sort by mutableIntStateOf(0); var unwatched by mutableStateOf(false); var asked = ""; val selection = Selection() }
 /** A page about one film, series, season or episode */
 sealed class Watching(start: Item?) : Page() { var item by mutableStateOf(start); var full by mutableStateOf(false); var seasons by mutableStateOf<List<Item>>(emptyList()); var next by mutableStateOf<Item?>(null)
     /** All episodes of the series, in the order they are watched; null until they are there */
