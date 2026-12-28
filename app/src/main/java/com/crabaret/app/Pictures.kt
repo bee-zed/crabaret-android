@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -30,29 +31,53 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /** Loads posters and scenery. Servers may send the original file, so pictures are made smaller here before they take up memory. */
 object Pictures {
-    private const val DISK = 120L shl 20
+    /** How often a picture's last use is written down: not at each look, as a list that is scrolled looks all the time */
+    private const val STAMP = 3_600_000L
     private lateinit var dir: File
     private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 5).toInt()) { override fun sizeOf(k: String, v: Bitmap) = v.allocationByteCount }
     private val few = Semaphore(4)
+    /** When each picture's use was last written down */
+    private val stamped = ConcurrentHashMap<String, Long>()
+    /** The bytes on the disk, so that it is known when the limit is passed without looking at every file */
+    private val bytes = AtomicLong()
+    private val limit get() = Device.pictures * 1_000_000L
 
-    fun begin(c: Context) {
-        dir = File(c.cacheDir, "pictures").apply { mkdirs() }
-        always.launchQuietly { val all = dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }; var n = 0L; all.forEach { n += it.length(); if (n > DISK || it.name.endsWith(".part")) it.delete() } }
+    fun begin(c: Context) { dir = File(c.cacheDir, "pictures").apply { mkdirs() }; trim() }
+    /** Deletes what was not used for 30 days, and what does not fit */
+    fun trim() { always.launch { tidy() } }
+    @Synchronized private fun tidy() {
+        val now = System.currentTimeMillis()
+        // A half fetched picture that is this old was left by an app that was closed meanwhile
+        val (parts, whole) = dir.listFiles().orEmpty().partition { it.name.endsWith(".part") }
+        parts.filter { now - it.lastModified() > STAMP }.forEach { it.delete() }
+        val all = whole.map { Stored(it.name, it.length(), it.lastModified()) }
+        val gone = evict(all, limit, now).filter { File(dir, it).delete() }.toSet()
+        bytes.set(all.filter { it.name !in gone }.sumOf { it.size })
     }
+    /** How many bytes the pictures take */
+    fun used(): Long = dir.listFiles().orEmpty().sumOf { it.length() }
+    fun clear() { dir.listFiles().orEmpty().filterNot { it.name.endsWith(".part") }.forEach { it.delete() }; stamped.clear(); memory.evictAll(); bytes.set(0) }
     // Sizes go in steps, so that nearly equal places share a picture
     private fun step(w: Int) = when { w <= 200 -> 200; w <= 400 -> 400; w <= 720 -> 720; else -> 1280 }
     private fun key(path: String, w: Int) = "${if (away(path)) "" else Server.address}$path@${step(w)}"
     /** Some servers name the pictures of another site. That site must not get the sign-in. */
     private fun away(path: String) = path.startsWith("http://") || path.startsWith("https://")
-    fun ready(path: String, w: Int): Bitmap? = memory.get(key(path, w))
+    fun ready(path: String, w: Int): Bitmap? { val k = key(path, w); return memory.get(k)?.also { if (stale(k)) always.launch { file(k).setLastModified(System.currentTimeMillis()) } } }
+    private fun file(key: String) = File(dir, MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) })
+    /** Whether the use of this picture is to be written down now; says yes once an hour */
+    private fun stale(key: String): Boolean { val now = System.currentTimeMillis(); if (now - (stamped[key] ?: 0) < STAMP) return false; stamped[key] = now; return true }
 
     suspend fun load(path: String, w: Int): Bitmap? = ready(path, w) ?: withContext(Dispatchers.IO) { few.withPermit {
         ready(path, w) ?: try {
-            val f = File(dir, MessageDigest.getInstance("SHA-1").digest(key(path, w).toByteArray()).joinToString("") { "%02x".format(it) })
-            if (!f.exists()) fetch(if (away(path)) path else "${Server.address}$path${if ('?' in path) '&' else '?'}maxWidth=${step(w)}&quality=90", f, !away(path)) else f.setLastModified(System.currentTimeMillis())
+            val k = key(path, w); val f = file(k)
+            if (!f.exists()) { fetch(if (away(path)) path else "${Server.address}$path${if ('?' in path) '&' else '?'}maxWidth=${step(w)}&quality=90", f, !away(path)); stamped[k] = System.currentTimeMillis(); if (bytes.addAndGet(f.length()) > limit) trim() }
+            // From the memory it may be gone while the file stays: the file's own time counts
+            else if (System.currentTimeMillis() - f.lastModified() > STAMP) { f.setLastModified(System.currentTimeMillis()); stamped[k] = System.currentTimeMillis() }
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(f.path, o)
             var s = 1; while (o.outWidth / (s * 2) >= step(w)) s *= 2
@@ -63,6 +88,8 @@ object Pictures {
     } }
     private fun fetch(url: String, to: File, ours: Boolean) {
         val c = URL(url).openConnection() as HttpURLConnection
+        // Android may have emptied the cache meanwhile
+        dir.mkdirs()
         val part = File.createTempFile("picture", ".part", dir)
         try {
             c.connectTimeout = 8000; c.readTimeout = 20_000; if (ours) c.setRequestProperty("Authorization", Server.header())

@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         setContent { CompositionLocalProvider(LocalColors provides if (dark()) Dark else Light) { Box(Modifier.fillMaxSize().background(Ui.ground)) { Framed { when { Server.address.isEmpty() -> Connect(); Match.waiting -> Box(Modifier.fillMaxSize(), Alignment.Center) { Bars(); Waiting() }; Match.fit.bad && Match.web && Web.able() -> { Bars(); WebVersion() }; Match.fit.bad -> Unfit(); Server.token.isEmpty() -> SignIn(); else -> key(Server.token) { Main() } } } } } }
     }
     /** Each time the app comes to the front */
-    override fun onStart() { super.onStart(); Match.look(); Updates.start() }
+    override fun onStart() { super.onStart(); Match.look(); Updates.start(); Pictures.trim() }
 }
 @Composable
 fun dark() = when (Device.theme) { "light" -> false; "system" -> isSystemInDarkTheme(); else -> true }

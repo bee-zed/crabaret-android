@@ -48,7 +48,9 @@ object Device {
     var theme by mutableStateOf("dark"); private set
     /** The size films start in, as the number of lines; 0 is Auto */
     var quality by mutableIntStateOf(0); private set
-    fun begin(c: Context) { prefs = c.getSharedPreferences("device", Context.MODE_PRIVATE); theme = prefs.getString("theme", "dark")!!; quality = prefs.getInt("size", when (prefs.getLong("quality", 0)) { 4_000_000L -> 720; 1_500_000L -> 480; 700_000L -> 360; else -> 0 }); outside = prefs.getBoolean("outside", false); gestures = prefs.getBoolean("gestures", true); direction = prefs.getString("direction", "film")!!; left = prefs.getBoolean("left", false); if (prefs.contains("turned")) prefs.edit().remove("turned").apply(); leave = prefs.getString("leave", "window")!!; dark = prefs.getBoolean("dark", false); places = Places.of(prefs.getString("buttons", "")!!, firstPlaces) }
+    /** The most that kept pictures may take, in millions of bytes */
+    var pictures by mutableIntStateOf(120); private set
+    fun begin(c: Context) { prefs = c.getSharedPreferences("device", Context.MODE_PRIVATE); theme = prefs.getString("theme", "dark")!!; pictures = prefs.getInt("pictures", 120); quality = prefs.getInt("size", when (prefs.getLong("quality", 0)) { 4_000_000L -> 720; 1_500_000L -> 480; 700_000L -> 360; else -> 0 }); outside = prefs.getBoolean("outside", false); gestures = prefs.getBoolean("gestures", true); direction = prefs.getString("direction", "film")!!; left = prefs.getBoolean("left", false); if (prefs.contains("turned")) prefs.edit().remove("turned").apply(); leave = prefs.getString("leave", "window")!!; dark = prefs.getBoolean("dark", false); places = Places.of(prefs.getString("buttons", "")!!, firstPlaces) }
     /** Films open in another app instead of our own player */
     var outside by mutableStateOf(false); private set
     /** Brightness and volume by moving a finger up or down over the film */
@@ -76,6 +78,7 @@ object Device {
     fun playing() = prefs.getString("playing", "")!! to prefs.getLong("length", 0)
     fun theme(s: String) { theme = s; prefs.edit().putString("theme", s).apply() }
     fun quality(n: Int) { quality = n; prefs.edit().putInt("size", n).apply() }
+    fun pictures(mb: Int) { pictures = mb; prefs.edit().putInt("pictures", mb).apply(); Pictures.trim() }
 }
 data class Found(val address: String, val name: String, val id: String)
 
