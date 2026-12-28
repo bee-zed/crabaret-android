@@ -102,7 +102,8 @@ class DetailsPage(val id: String, start: Item?) : Watching(start) { var similar 
     /** Why the episodes did not come */
     var lost by mutableStateOf<String?>(null) }
 class SeasonPage(val series: String, val id: String, start: Item?) : Watching(start) { var show by mutableStateOf<Item?>(null) }
-data class Shelf(val name: String, val items: List<Item>, val wide: Boolean, val view: Item? = null, val of: String? = null)
+/** A row of pictures with its name. The name leads to all of it where there is a library ([view]), or a query for a list ([more]). */
+data class Shelf(val name: String, val items: List<Item>, val wide: Boolean, val view: Item? = null, val of: String? = null, val more: String? = null)
 
 class Nav {
     val tabs = listOf(HomePage(), LibrariesPage(), SearchPage(), FavouritesPage())
