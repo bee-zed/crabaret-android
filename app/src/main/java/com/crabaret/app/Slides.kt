@@ -16,11 +16,11 @@ private const val STEP_MS = 100L
 
 /** How large the picture is after [ms] */
 fun zoom(ms: Long) = 1.02f + 0.1f * (ms.toFloat() / ZOOM_MS).coerceIn(0f, 1f)
-/** How full the line of suggestion [n] is, [ms] into [shown]. Where nothing may move, the line only says which one is shown. */
+/** How full the line of suggestion [n] is, [ms] into [shown]: only the shown one fills, as in the web app. Where nothing may move, it is simply full. */
 fun fill(n: Int, shown: Int, ms: Long, moving: Boolean) = when {
-    n == shown -> if (moving) (ms.toFloat() / SLIDE_MS).coerceIn(0f, 1f) else 1f
-    n < shown && moving -> 1f
-    else -> 0f
+    n != shown -> 0f
+    moving -> (ms.toFloat() / SLIDE_MS).coerceIn(0f, 1f)
+    else -> 1f
 }
 
 /** Which suggestion is shown and for how long. Two times are kept: the line can start again while the picture goes on growing. */
