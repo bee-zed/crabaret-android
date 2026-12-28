@@ -79,7 +79,9 @@ sealed class Page { val list = LazyListState(); val grid = LazyGridState(); var 
     /** Under this name the places of its rows are kept while it is not in sight */
     val key = java.util.UUID.randomUUID().toString()
     /** A picture reaches up behind the clock */
-    var art by mutableStateOf(false) }
+    var art by mutableStateOf(false)
+    /** What was kept of the page has been read, or there is nothing */
+    var looked by mutableStateOf(false) }
 class HomePage : Page() { var library = 0;
     /** The episode each series in the large pictures at the top would start with */
     var starts by mutableStateOf<Map<String, Item?>>(emptyMap()); var shelves by mutableStateOf<List<Shelf>?>(null); var spotlight by mutableStateOf<List<Item>>(emptyList()); var views by mutableStateOf<List<Item>>(emptyList())
@@ -99,13 +101,17 @@ class SettingsPage : Page() { /** What stands beside the list when nothing was c
 class LibraryPage private constructor(val name: String, val view: Item?, val query: String?) : Page() {
     constructor(view: Item) : this(view.name, view, null)
     constructor(name: String, query: String) : this(name, null, query)
-    var all by mutableStateOf<List<Item>>(emptyList()); var total by mutableIntStateOf(-1); var sort by mutableIntStateOf(0); var unwatched by mutableStateOf(false); var asked = ""; val selection = Selection() }
+    var all by mutableStateOf<List<Item>>(emptyList()); var total by mutableIntStateOf(-1); var sort by mutableIntStateOf(0); var unwatched by mutableStateOf(false); var asked by mutableStateOf(""); val selection = Selection() }
 /** A page about one film, series, season or episode */
 sealed class Watching(start: Item?) : Page() { var item by mutableStateOf(start); var full by mutableStateOf(false); var seasons by mutableStateOf<List<Item>>(emptyList()); var next by mutableStateOf<Item?>(null)
     /** All episodes of the series, in the order they are watched; null until they are there */
     var episodes by mutableStateOf<List<Item>?>(null)
     /** Good news, such as new details; and what is being marked as watched right now */
-    var said by mutableStateOf(""); val marking = mutableStateListOf<String>(); val selection = Selection() }
+    var said by mutableStateOf(""); val marking = mutableStateListOf<String>(); val selection = Selection()
+    /** Some of the page is from what was kept, and is asked for again even though it is there */
+    var old = false
+    /** As of which change the episodes are */
+    var listed = -1 }
 class DetailsPage(val id: String, start: Item?) : Watching(start) { var similar by mutableStateOf<List<Item>>(emptyList())
     /** Why the episodes did not come */
     var lost by mutableStateOf<String?>(null)

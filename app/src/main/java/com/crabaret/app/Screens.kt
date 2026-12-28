@@ -273,12 +273,16 @@ fun Library(p: LibraryPage, nav: Nav) {
     val which = if (view == null) p.query else "parentId=${view.id}&recursive=true&includeItemTypes=${kinds(view)}&${sorts[p.sort].second}${if (p.unwatched) "&filters=IsUnplayed" else ""}"
     val ask = "/Items?userId=${Server.userId}&$which&fields=PrimaryImageAspectRatio"
     var busy by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
+    val key = "library|$which"
     suspend fun part(fresh: Boolean) { if (busy) return; busy = true; try { p.load {
         // As many as were there, so that one keeps the place after marking
-        val many = if (fresh && p.asked.startsWith(ask)) maxOf(90, p.all.size) else 90; val o = Server.get("$ask&startIndex=${if (fresh) 0 else p.all.size}&limit=$many"); val got = items(o.optJSONArray("Items")); p.all = if (fresh) got else (p.all + got).distinctBy { it.id }; p.total = if (got.isEmpty() && !fresh) p.all.size else o.optInt("TotalRecordCount") ; p.asked = ask + Server.changes } } finally { busy = false } }
-    LaunchedEffect(ask, Server.changes, again) { if (p.asked != ask + Server.changes) { val other = !p.asked.startsWith(ask); busy = false; part(true); if (other) p.grid.scrollToItem(0) } }
+        val many = if (fresh && p.asked.startsWith(ask)) maxOf(90, p.all.size) else 90; val t = Kept.ticket()
+        val o = still(key, { if (p.held) { p.all = emptyList(); p.total = -1 } }) { Server.get("$ask&startIndex=${if (fresh) 0 else p.all.size}&limit=$many") }; val got = items(o.optJSONArray("Items")); p.all = if (fresh) got else (p.all + got).distinctBy { it.id }; p.total = if (got.isEmpty() && !fresh) p.all.size else o.optInt("TotalRecordCount") ; p.asked = ask + Server.changes
+        if (fresh) keepLibrary(t, key, got.take(90), p.total) } } finally { busy = false } }
+    LaunchedEffect(ask, Server.changes, again) { p.restore(key) { p.fill(it, ask) }; if (p.asked != ask + Server.changes) { val other = !p.asked.startsWith(ask); busy = false; part(true); if (other) p.grid.scrollToItem(0) } }
     val near by remember { derivedStateOf { (p.grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > p.all.size - 30 } }
-    LaunchedEffect(near, p.all.size) { if (near && p.all.isNotEmpty() && p.all.size < p.total) part(false) }
+    // Not while the page shows what was kept: the next part would be added to what may have changed
+    LaunchedEffect(near, p.all.size, p.held) { if (near && !p.held && p.all.isNotEmpty() && p.all.size < p.total) part(false) }
     Column(Modifier.fillMaxSize()) {
         BackHandler(p.selection.on) { p.selection.end() }
         // All of them, also those further down that are not loaded yet
@@ -286,7 +290,7 @@ fun Library(p: LibraryPage, nav: Nav) {
         else Bar(p.name, nav) { if (p.total > 0) { Text("${p.total}", color = Ui.faint); More(p.name, listOf(Option("Select", Icons.selectAll) { p.selection.begin() }), false) } }
         if (!p.selection.on && view != null) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sorts) { n, s -> Chip(s.first, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
         val e = p.problem
-        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> Center() }
+        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { if (p.held) again++ else run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } else if (e != null) Text(e, Modifier.tap { again++; p.asked = ask + KEPT }, color = Ui.negative) }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> p.Nothing() }
     }
 }
 @Composable
@@ -314,21 +318,22 @@ fun Search(p: SearchPage, nav: Nav) {
 @Composable
 fun Details(p: DetailsPage, nav: Nav) {
     val c = LocalContext.current; val run = rememberCoroutineScope(); var again by remember { mutableIntStateOf(0) }; var retry by remember { mutableIntStateOf(0) }; val u = "userId=${Server.userId}"
-    LaunchedEffect(Server.changes, again) { if (p.full && p.seen == Server.changes) return@LaunchedEffect; p.load {
-        val i = item(Server.get("/Items/${p.id}?$u")); p.item = i; p.full = true; p.seen = Server.changes
+    LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val t = Kept.ticket(); p.load {
+        val i = item(still(p.kept, { if (p.old) p.item = null }) { Server.get("/Items/${p.id}?$u") }); p.item = i; p.full = true; p.seen = Server.changes
         if (i.type == "Series") p.next = Server.list("/Shows/NextUp?$u&seriesId=${i.id}&limit=1&enableResumable=true").firstOrNull()
-        if (p.similar.isEmpty()) p.similar = Server.list("/Items/${p.id}/Similar?$u&limit=12")
+        if (p.similar.isEmpty() || p.old) { p.similar = Server.list("/Items/${p.id}/Similar?$u&limit=12"); p.old = false }
+        p.keep(t)
     }; p.unloaded = p.problem }
     // The episodes of the series, for its list and for the arrows on the page of an episode
     val series0 = p.item?.let { if (it.type == "Series") it.id else it.seriesId.ifEmpty { null } }
-    LaunchedEffect(series0, Server.changes, retry) { val s = series0 ?: return@LaunchedEffect; p.episodes {
+    LaunchedEffect(series0, Server.changes, retry) { p.restore(p.kept, p::fill); val s = series0 ?: return@LaunchedEffect; val t = Kept.ticket(); p.episodes {
         // The seasons come first: without them a series of many would pass for a series of one
         if (p.item?.type == "Series") p.seasons = seasonsInOrder(Server.list("/Shows/$s/Seasons?$u&fields=Overview"))
-        allEpisodes(s) }; p.unloaded = p.problem }
+        allEpisodes(s).also { p.listed = t?.changes ?: -1 } }; p.unloaded = p.problem; p.keep(t) }
     // All of it again: a page that came only in part counts as fetched until it is told otherwise
     fun reload() { p.problem = null; p.lost = null; p.full = false; again++; retry++ }
     val i = p.item
-    if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else Center() }; return }
+    if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Nothing() }; return }
     val asking = rememberAsking(p)
     val f = LocalFrame.current; val high = if (i.backdrop == null && i.wide == null) 210.dp else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
     val series = i.type == "Series"; val all = p.episodes; val what = if (!series) i else if (all == null) p.next else startOf(all, p.next)

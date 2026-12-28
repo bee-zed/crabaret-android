@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -206,16 +207,19 @@ class LibrariesPage : Page() { var all by mutableStateOf<List<Item>?>(null); var
     val scenes = mutableStateMapOf<String, Art>() }
 @Composable
 fun Libraries(p: LibrariesPage, nav: Nav) { var again by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Server.changes, again) { if (p.seen == Server.changes && p.all != null && again == 0) return@LaunchedEffect
-        p.load { val all = libraries(Server.list("/UserViews?userId=${Server.userId}")); p.all = all; p.seen = Server.changes
+    LaunchedEffect(Server.changes, again) { p.restore("libraries", p::fill); if (p.seen == Server.changes && p.all != null && again == 0) return@LaunchedEffect
+        val t = Kept.ticket()
+        p.load { val views = Server.list("/UserViews?userId=${Server.userId}"); Kept.folders(t, views.map { it.id }); val all = libraries(views); p.all = all; p.seen = Server.changes
             if (p.library != Server.library || SystemClock.elapsedRealtime() - p.asked > 300_000) coroutineScope { all.filter { it.primary == null && it.wide == null }.map { v -> async {
-                try { Server.list("/Items?userId=${Server.userId}&parentId=${v.id}&recursive=true&includeItemTypes=Movie,Series,Video&imageTypes=Backdrop&sortBy=DateCreated&sortOrder=Descending&limit=1").firstOrNull()?.backdrop?.let { p.scenes[v.id] = it } } catch (_: IOException) {} } }.awaitAll(); p.library = Server.library; p.asked = SystemClock.elapsedRealtime() } } }
+                try { Server.list("/Items?userId=${Server.userId}&parentId=${v.id}&recursive=true&includeItemTypes=Movie,Series,Video&imageTypes=Backdrop&sortBy=DateCreated&sortOrder=Descending&limit=1").firstOrNull()?.backdrop?.let { p.scenes[v.id] = it } } catch (_: IOException) {} } }.awaitAll(); p.library = Server.library; p.asked = SystemClock.elapsedRealtime() }
+            p.keep(t) } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) { val a = p.all; val e = p.problem
         Box(Modifier.padding(start = Ui.side, end = FACE)) { Title("Libraries") }
-        when { a == null -> if (e != null) Problem(e) { again++ } else Center()
+        when { a == null -> if (e != null) Problem(e) { again++ } else p.Nothing()
             a.isEmpty() -> Text(if (Server.admin) "No libraries yet. Add folders with films in the server's settings." else "No folders are shared with you yet. Ask the administrator of this server.", Modifier.padding(horizontal = Ui.side), color = Ui.muted)
             else -> LazyVerticalGrid(GridCells.Adaptive(if (LocalFrame.current.narrow) 160.dp else 220.dp), Modifier.fillMaxSize(), p.grid, PaddingValues(start = Ui.side, end = Ui.side, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(a, { it.id }) { v -> Column(Modifier.tap { nav.open(v) }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(Ui.media).background(Ui.raised)) { Picture(v.primary ?: v.wide ?: p.scenes[v.id], Modifier.fillMaxSize()) { Icon(if (v.collection == "tvshows") Icons.screen else if (v.collection == "movies") Icons.film else Icons.folder, 38.dp, Ui.faint) } }
-                    Spacer(Modifier.height(8.dp)); Text(v.name, size = 16.sp, weight = 600, lines = 2, leading = 1.3f) } } } }
+                    Spacer(Modifier.height(8.dp)); Text(v.name, size = 16.sp, weight = 600, lines = 2, leading = 1.3f) } }
+                if (e != null) item(span = { GridItemSpan(maxLineSpan) }) { Text(e, Modifier.tap { again++ }, color = Ui.negative) } } }
     } }
