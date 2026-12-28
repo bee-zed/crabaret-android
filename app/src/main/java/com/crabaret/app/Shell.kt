@@ -214,7 +214,7 @@ fun Libraries(p: LibrariesPage, nav: Nav) { var again by remember { mutableIntSt
             p.keep(t) } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) { val a = p.all; val e = p.problem
         Box(Modifier.padding(start = Ui.side, end = FACE)) { Title("Libraries") }
-        NoticeLine(notice(p.stale, a != null), { p.seen = -1; again++ })
+        NoticeLine(notice(p.stale ?: e, a != null), { p.seen = -1; again++ })
         when { a == null -> if (e != null) Problem(e) { again++ } else p.Waits()
             a.isEmpty() -> Text(if (Server.admin) "No libraries yet. Add folders with films in the server's settings." else "No folders are shared with you yet. Ask the administrator of this server.", Modifier.padding(horizontal = Ui.side), color = Ui.muted)
             else -> LazyVerticalGrid(GridCells.Adaptive(if (LocalFrame.current.narrow) 160.dp else 220.dp), Modifier.fillMaxSize(), p.grid, PaddingValues(start = Ui.side, end = Ui.side, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

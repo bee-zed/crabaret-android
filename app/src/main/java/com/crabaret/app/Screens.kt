@@ -159,7 +159,8 @@ fun Home(p: HomePage, nav: Nav) {
     LaunchedEffect(p.spotlight, Server.changes, retry) { p.restore("home", p::fill); p.episodesToStart(Kept.ticket()) }
     val main = p.shelves; val shelves = main?.let { home(it, p.because, p.proposed, known = !asked || p.proposedKnown) }
     if (shelves == null) { val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits(); return }
-    val line = notice(p.stale, true)
+    // Also what the server refused: Home and the libraries have no other place for it
+    val line = notice(p.stale ?: p.problem, true)
     // Above the suggestions: under them it would be low on a tall screen, and on a phone on its side close to the edge
     UnderNotice(line, { p.seen = -1; retry++ }) {
     LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 28.dp)) {
