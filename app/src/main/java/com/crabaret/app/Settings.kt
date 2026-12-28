@@ -46,6 +46,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -208,7 +209,7 @@ fun Setting(p: SettingPage, nav: Nav) {
         Column(Modifier.fillMaxSize().onGloballyPositioned { p.top = it.positionInRoot().y; p.bottom = p.top + it.size.height }.verticalScroll(p.scroll).padding(start = Ui.side, end = Ui.side, bottom = 32.dp)) { Column(Modifier.widthIn(max = FORM)) {
             val v = Hub.values
             when (p.section) {
-                Section.Profile -> Profile(p); Section.Display -> Display(); Section.Home -> HomeSettings(p); Section.Playback -> Playback(p, nav); Section.Buttons -> Buttons(p); Section.Subtitles -> Subtitles(p)
+                Section.Profile -> Profile(p); Section.Display -> Display(p); Section.Home -> HomeSettings(p); Section.Playback -> Playback(p, nav); Section.Buttons -> Buttons(p); Section.Subtitles -> Subtitles(p)
                 Section.Users -> Users(p, nav); Section.Person -> Person(p, nav); Section.Asking -> Asking(p, nav); Section.NewFolder -> NewFolder(p, nav)
                 Section.About -> About(nav); Section.Parts -> Parts(nav); Section.Licence -> Licence(p.about!!.text("file"))
                 else -> if (v == null) { val e = Hub.problem; if (e != null) { Note(e, Ui.negative); Spacer(Modifier.height(14.dp)); Button("Try again", main = false) { p.work.go("") { Hub.load(); null } } } else Waiting(Modifier.padding(top = 20.dp)) }
@@ -268,7 +269,21 @@ private const val SHOWN = "What others see. It cannot be used to sign in."
 /** Only what is different: the server leaves everything else as it is */
 private fun changed(u: JSONObject, vararg to: Pair<String, String>) = JSONObject().apply { to.forEach { (k, v) -> if (v.trim() != u.text(k)) put(k, v.trim()) } }
 @Composable
-private fun Display() { Group("On this phone") { Pick("Theme", themes, Device.theme) { Device.theme(it) } } }
+private fun Display(p: SettingPage) { Group("On this phone") { Pick("Theme", themes, Device.theme) { Device.theme(it) } }; OnPhone(p) }
+/** What the app keeps so that screens open at once. All of it is this phone's own: nothing of it goes to the server. */
+@Composable
+private fun OnPhone(p: SettingPage) {
+    var used by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    // Counted again after clearing, and after another limit
+    LaunchedEffect(p.work.busy, Device.pictures) { used = withContext(Dispatchers.IO) { Pictures.used() } to Kept.used() }
+    Group("Kept on this phone", "Pictures and pages are kept, so that screens open at once. What is not used for 30 days is deleted.") {
+        Pick("Space for pictures", listOf(50, 120, 250, 500).map { "$it" to "$it MB" }, "${Device.pictures}", "The most they may take. Those not looked at for longest go first.") { Device.pictures(it.toInt()) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { Text("Space used now", size = 16.sp, weight = 500, leading = 1.3f); Text(used?.let { (pictures, pages) -> "Pictures ${small(pictures)}, pages ${small(pages)}" } ?: "Counting", size = 14.sp, color = Ui.muted, leading = 1.35f) }
+    }
+    Ended(p.work)
+    Spacer(Modifier.height(16.dp)); Button("Clear", Modifier.broad(), main = false, on = !p.work.busy) { p.work.go("Cleared.") { Kept.clear(); withContext(Dispatchers.IO) { Pictures.clear() }; null } }
+}
+private fun small(b: Long) = if (b < 1_000_000) "${(b + 500) / 1000} KB" else size(b)
 @Composable
 private fun HomeSettings(p: SettingPage) { val (on, set) = kept(p, "HidePlayedInLatest", "true"); Group("New titles") { Toggle("Hide watched titles from “New in …”", "They are still in “More from …” below it.", on == "true") { set(it) } }; Ended(p.work) }
 
