@@ -90,6 +90,8 @@ class Film private constructor(private val c: Context) : Player.Listener {
     var sounds by mutableStateOf<List<Track>>(emptyList()); var words by mutableStateOf<List<Track>>(emptyList())
     var sound by mutableIntStateOf(-1); var word by mutableIntStateOf(-1); var quality by mutableIntStateOf(0); private var wanted = Device.quality
     var playing by mutableStateOf(false); var loading by mutableStateOf(true); var problem by mutableStateOf<String?>(null); var note by mutableStateOf<String?>(null)
+    /** The film has sound and none of it plays: what to say about it, as long as that is so */
+    var mute by mutableStateOf<String?>(null); private set
     /** Width by height of the picture as it is seen; 0: not known yet. First what the server says, then what the player finds. */
     var shape by mutableFloatStateOf(0f); private set
     val wide get() = shape > 1.05f; val tall get() = shape > 0f && shape < 0.95f
@@ -182,7 +184,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
 
     /** Asks the server how to play the film, then plays it from this place (in milliseconds; [FROM_LAST]: where the person left it) */
     fun open(from: Long, fresh: Boolean = false) {
-        opening?.cancel(); loading = true; problem = null; landed(); place = maxOf(from, 0); loaded = false; free()
+        opening?.cancel(); loading = true; problem = null; mute = null; landed(); place = maxOf(from, 0); loaded = false; free()
         if (lost >= 0) { if (word < 0) word = lost; lost = -1 }
         // Lets go of the video chip: when the server is on this phone, it may need it to convert
         player.stop()
@@ -286,6 +288,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
         if (word >= 0) { val texts = t.groups.filter { it.type == C.TRACK_TYPE_TEXT }
             val g = if (drawn >= 0) texts.filter { x -> x.getTrackFormat(0).let { f -> if (f.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES) f.codecs else f.sampleMimeType } in PICTURES }.getOrNull(drawn) else texts.firstOrNull { it.getTrackFormat(0).id.orEmpty().endsWith("chosen") }
             if (g != null && !g.isSelected) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build() }
+        if (t.groups.isNotEmpty()) { val g = t.groups.filter { it.type == C.TRACK_TYPE_AUDIO }; mute = noSound(g.any { it.isSelected }, g.size, soundTracks, sound, if (converted) emptyList() else aviSounds(data.head())) }
         // Files hold their sound tracks in the order the server lists them
         if (converted || sounds.size < 2) return
         val g = t.groups.filter { it.type == C.TRACK_TYPE_AUDIO }; val n = sounds.indexOfFirst { it.index == sound }

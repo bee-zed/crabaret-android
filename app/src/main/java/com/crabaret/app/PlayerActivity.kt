@@ -239,6 +239,9 @@ class PlayerActivity : ComponentActivity() {
             level?.let { (bright, f) -> Row(Modifier.align(Alignment.TopCenter).padding(top = 18.dp).clip(Ui.pill).background(Ui.glass).padding(horizontal = 16.dp, vertical = 9.dp).semantics(true) { contentDescription = "${if (bright) "Brightness" else "Volume"} ${(f * 100).roundToInt()} percent" }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (bright) Icons.sun else Icons.sound, 20.dp); Spacer(Modifier.width(12.dp)); Box(Modifier.size(120.dp, 4.dp).clip(Ui.pill).background(Color(0x4DFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(Ui.accent)) }
             } }
+            // That the sound is missing is said for a while when it is found, and again whenever the controls are there
+            mute?.let { words -> var fresh by remember(words) { mutableStateOf(true) }; LaunchedEffect(words, started) { if (started) { delay(10_000); fresh = false } }
+                if (note == null && problem == null && !starting && menu.isEmpty() && (fresh || shown)) Silent(words, roomy, !locked && item != null, Modifier.align(Alignment.TopCenter).displayCutoutPadding().padding(start = 14.dp, end = 14.dp, top = 68.dp)) }
             note?.let { Text(it, Modifier.align(Alignment.TopCenter).displayCutoutPadding().padding(start = 14.dp, end = 14.dp, top = 68.dp).clip(Ui.pill).background(Ui.glass).padding(horizontal = 18.dp, vertical = 10.dp), 14.sp, 600) }
             problem?.let { Column(Modifier.align(Alignment.Center).widthIn(max = 460.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(it, size = 17.sp, weight = 600, align = androidx.compose.ui.text.style.TextAlign.Center); Spacer(Modifier.height(18.dp)); Button("Try again") { tried = false; broken = false; open(here(), item == null) }
                 if (it == DAMAGED && item != null) { Spacer(Modifier.height(10.dp)); Button("Open in another app", icon = Icons.outside, main = false) { elsewhere() } } } }
@@ -263,6 +266,16 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
+    }
+    @Composable
+    private fun Silent(words: String, roomy: Boolean, offer: Boolean, place: Modifier) {
+        val box = place.clip(Ui.panel).background(Ui.glass).padding(horizontal = 18.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
+        @Composable
+        fun Say(modifier: Modifier = Modifier) = Text(words, modifier, 14.sp, 600, leading = 1.35f, align = androidx.compose.ui.text.style.TextAlign.Center)
+        @Composable
+        fun Other() { if (offer) Button("Open in another app", icon = Icons.outside, main = false) { elsewhere() } }
+        if (roomy) Row(box, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Say(Modifier.weight(1f, false)); Other() }
+        else Column(box, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) { Say(); Other() }
     }
     /** The sign of a jump, on the side it goes to. It keeps its last words while it fades. */
     @Composable
