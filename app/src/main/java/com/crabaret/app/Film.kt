@@ -103,7 +103,9 @@ class Film private constructor(private val c: Context) : Player.Listener {
     var chapters by mutableStateOf<List<Pair<Long, String>>>(emptyList()); private set
     fun chapter(at: Long) = chapters.lastOrNull { it.first <= at }?.second
     var speed by mutableFloatStateOf(1f)
-    private var id = ""; private var ticket = ""; private var converted = false; var tried = false; var started by mutableStateOf(false); private var ended = false
+    private var id = ""; private var ticket = ""; private var converted = false; var tried = false
+    /** The file seemed damaged, and the server was then asked to convert it: if that does not help either, the damage is what to say */
+    var broken = false; var started by mutableStateOf(false); private var ended = false
     /** The server makes the pieces of this film while it is watched. A jump makes it start again, so it is asked once, when the finger is lifted. */
     private var live = false
     private var origin = 0L
@@ -172,7 +174,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
     private var gone = false; private var bye: (() -> Unit)? = null
 
     /** [on]: the next episode, so what was chosen for this one goes along */
-    fun start(film: String, from: Long, size: Float = 0f, on: Boolean = false) { finishReport(); if (!on) { ear = null; eye = null }; saysEar = false; saysEye = false; unsaid = false; retreat = null; lost = -1; id = film; shape = size; item = null; near(null, null); chapters = emptyList(); full = 0; sizes = emptyList(); makes = true; sound = -1; word = -1; quality = wanted; tried = false; ended = false; open(if (from < 0) FROM_LAST else from / MS, true) }
+    fun start(film: String, from: Long, size: Float = 0f, on: Boolean = false) { finishReport(); if (!on) { ear = null; eye = null }; saysEar = false; saysEye = false; unsaid = false; retreat = null; lost = -1; id = film; shape = size; item = null; near(null, null); chapters = emptyList(); full = 0; sizes = emptyList(); makes = true; sound = -1; word = -1; quality = wanted; tried = false; broken = false; ended = false; open(if (from < 0) FROM_LAST else from / MS, true) }
     private fun near(before: Item?, after: Item?) { previous = before; next = after; keys.changed() }
     /** Another episode, from where it was left. Never the start of the one that plays now. */
     fun go(to: Item?) { if (to != null) start(to.id, -1, to.shape, true) }
@@ -222,7 +224,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
             if (sub.isNotEmpty()) m.setSubtitleConfigurations(listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(if (sub.startsWith("http")) sub else Server.address + sub)).setMimeType(MimeTypes.TEXT_VTT).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setId("chosen").build()))
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, word < 0).setMaxVideoSize(Int.MAX_VALUE, if (quality > 0) quality else Int.MAX_VALUE).build()
             player.setMediaItem(m.build(), place); loaded = true; player.prepare(); player.playWhenReady = seen || onward
-        } catch (e: NoWay) { if (!without()) fail(if (e.text.isNotEmpty()) e.text else if (e.message == "RateLimitExceeded") "This film must be converted for this phone, and the server is busy with somebody else's film. Try again when they have finished." else "This phone cannot play this film, and the server cannot convert it.")
+        } catch (e: NoWay) { if (!without()) fail(if (broken) DAMAGED else if (e.text.isNotEmpty()) e.text else if (e.message == "RateLimitExceeded") "This film must be converted for this phone, and the server is busy with somebody else's film. Try again when they have finished." else "This phone cannot play this film, and the server cannot convert it.")
         } catch (e: IOException) { fail(words(e)) } catch (e: JSONException) { fail(words(e)) } finally { if (awake.isHeld) awake.release(); keys.changed() } }
         keys.changed()
     }
@@ -240,7 +242,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
     private fun about(): MediaMetadata { val i = item ?: return MediaMetadata.EMPTY; val b = MediaMetadata.Builder().setTitle(i.name)
         if (i.isEpisode) b.setArtist("${i.seriesName}, ${i.number}"); (i.wide ?: i.poster)?.let { b.setArtworkUri(Uri.parse("${Server.address}$it&maxWidth=640")) }; return b.build() }
     /** The film goes on without the tracks that cannot be played. False: it is not about them. */
-    private fun without(): Boolean { val back = retreat ?: return false; retreat = null; back(); lost = -1; tried = false; unsaid = false
+    private fun without(): Boolean { val back = retreat ?: return false; retreat = null; back(); lost = -1; tried = false; broken = false; unsaid = false
         waiting?.cancel(); val at = place; opening = null; scope.launch { open(at) }; return true }
     private class NoWay(why: String, val text: String) : Exception(why)
     private fun fail(s: String) { waiting?.cancel(); loading = false; problem = s; player.stop(); free() }
@@ -265,7 +267,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
         waiting?.cancel()
         if (state == Player.STATE_BUFFERING) waiting = scope.launch { delay(PATIENCE); fail(if (started) "The film has stopped loading. The server may be busy or out of reach." else if (converted) "The film does not start. The server may be too slow to convert it." else "The film does not start. The server may be busy or out of reach.") }
         if (state == Player.STATE_READY && !started) { started = true; report(""); if (seen && (Device.dark || Device.leave == "sound")) PlayerService.start(c) }
-        if (state == Player.STATE_READY) { retreat = null; if (unsaid) { unsaid = false; report("/Progress") } }
+        if (state == Player.STATE_READY) { retreat = null; broken = false; if (unsaid) { unsaid = false; report("/Progress") } }
         if (state == Player.STATE_ENDED && !ended) { ended = true; val n = next; if (sleep == AT_END) close() else if (n != null && Server.autoNext) start(n.id, 0, n.shape, true) else close() }
     }
     /** Between two films there is no size for a moment */
@@ -274,7 +276,8 @@ class Film private constructor(private val c: Context) : Player.Listener {
     override fun onPlayerError(e: PlaybackException) {
         val at = player.currentPosition
         // Not a problem of the network: the phone does not manage the film as it is. Ask for a converted one, once.
-        if (!converted && !tried && e.errorCode !in 2000..2999) { tried = true; open(at) } else if ((e.errorCode !in 2000..2999 || converted && e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) && without()) return else fail(if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) (if (converted) "The server could not convert this film." else "The server could not send this film.") else if (e.errorCode in 2000..2999) "The connection to the server was lost." else "This phone cannot play this film.")
+        val bad = damaged(e.errorCode, e.cause); val network = e.errorCode in 2000..2999 && !bad
+        if (!converted && !tried && !network) { tried = true; broken = bad; open(at) } else if ((!network || converted && e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) && without()) return else fail(if (broken) DAMAGED else failure(e.errorCode, e.cause, converted))
     }
     override fun onTracksChanged(t: Tracks) {
         val v = several(t); sizes = v?.let { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g.getTrackFormat(it).let { f -> lines(f.width, f.height) } }.distinct().sortedDescending() }.orEmpty().takeIf { it.size > 1 }.orEmpty()
