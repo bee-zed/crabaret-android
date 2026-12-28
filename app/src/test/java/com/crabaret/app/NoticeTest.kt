@@ -2,6 +2,8 @@ package com.crabaret.app
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,5 +37,10 @@ class NoticeTest {
         p.episodesAgain { throw IOException() }; assertNull(p.staleList); assertNotNull(p.problem)
         p.episodesAgain { emptyList() }; p.episodesAgain { throw IOException() }; assertNotNull(p.staleList); assertNull(p.problem)
         p.episodesAgain { emptyList() }; assertNull(p.staleList)
+    }
+    @Test fun `a list of another order or choice does not count as this page's`() {
+        val name = "/Items?x&sortBy=SortName&fields=P"; val unwatched = "/Items?x&sortBy=SortName&filters=IsUnplayed&fields=P"
+        assertTrue(listed(90, name + "3", name)); assertTrue(listed(0, name + KEPT, name))
+        assertFalse(listed(90, name + "3", unwatched)); assertFalse(listed(90, unwatched + "3", name)); assertFalse(listed(-1, "", name))
     }
 }

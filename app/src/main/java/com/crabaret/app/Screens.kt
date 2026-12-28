@@ -248,7 +248,9 @@ fun Library(p: LibraryPage, nav: Nav) {
         val o = still(key, { if (p.held) { p.all = emptyList(); p.total = -1 } }) { Server.get("$ask&startIndex=${if (fresh) 0 else p.all.size}&limit=$many") }; val got = items(o.optJSONArray("Items")); p.all = if (fresh) got else (p.all + got).distinctBy { it.id }; p.total = if (got.isEmpty() && !fresh) p.all.size else o.optInt("TotalRecordCount") ; p.asked = ask + Server.changes
         if (fresh) keepLibrary(t, key, got.take(90), p.total) }
         // A further part that does not come is told below the last poster
-        if (fresh) p.refresh({ p.total >= 0 }, fetch) else p.load(fetch) } finally { busy = false } }
+        if (fresh) p.refresh({ listed(p.total, p.asked, ask) }, fetch) else p.load(fetch)
+        // The list of another order or choice must not stay as if it were this one. Its own kept list may be read again.
+        if (fresh && p.problem != null && !listed(p.total, p.asked, ask)) { p.all = emptyList(); p.total = -1; p.asked = ""; p.looked = false } } finally { busy = false } }
     LaunchedEffect(ask, Server.changes, again) { p.restore(key) { p.fill(it, ask) }; if (p.asked != ask + Server.changes) { val other = !p.asked.startsWith(ask); busy = false; part(true); if (other) p.grid.scrollToItem(0) } }
     val near by remember { derivedStateOf { (p.grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > p.all.size - 30 } }
     // Not while the page shows what was kept: the next part would be added to what may have changed

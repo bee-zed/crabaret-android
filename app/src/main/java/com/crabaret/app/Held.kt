@@ -38,7 +38,9 @@ fun LibrariesPage.keep(t: Ticket?) { val l = all ?: return; val s = scenes.toLis
 /** Ends [LibraryPage.asked] while the page shows what was kept: it has not been asked for */
 const val KEPT = "kept"
 val LibraryPage.held get() = asked.endsWith(KEPT)
-fun LibraryPage.fill(o: JSONObject, ask: String) { val l = o.items("items"); val n = o.getInt("total"); if (all.isEmpty()) { all = l; total = n; asked = ask + KEPT } }
+/** Whether the list that is there ([asked]: what it was fetched with) is one of [ask], and not of another order or choice */
+fun listed(total: Int, asked: String, ask: String) = total >= 0 && asked.startsWith(ask)
+fun LibraryPage.fill(o: JSONObject, ask: String) { val l = o.items("items"); val n = o.getInt("total"); if (all.isEmpty()) { all = l; total = n; asked = ask + KEPT; problem = null } }
 fun keepLibrary(t: Ticket?, key: String, first: List<Item>, total: Int) = Kept.put(t, key) { JSONObject().add("items", first).put("total", total) }
 
 // ---- a film, a series, an episode
