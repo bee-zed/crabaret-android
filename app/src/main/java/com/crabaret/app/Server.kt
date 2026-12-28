@@ -32,7 +32,7 @@ import java.util.UUID
 import kotlin.math.abs
 
 class App : Application() {
-    override fun onCreate() { super.onCreate(); Device.begin(this); Known.begin(this); Server.begin(this); Pictures.begin(this); Match.begin(this); Web.begin(this); Updates.begin(this) }
+    override fun onCreate() { super.onCreate(); Device.begin(this); Known.begin(this); Server.begin(this); Pictures.begin(this); Kept.begin(this); Match.begin(this); Web.begin(this); Updates.begin(this) }
 }
 
 /** Lives as long as the app, for messages that must arrive after a screen has closed */
@@ -88,7 +88,11 @@ object Server {
     var address by mutableStateOf(""); private set
     var name by mutableStateOf(""); private set
     var token by mutableStateOf(""); private set
-    var userId = ""; private set
+    @Volatile var userId = ""; private set
+    /** The server's own id; empty while it is not known, and then nothing of it is kept */
+    @Volatile var serverId = ""; private set
+    /** Whose pages may be kept and shown */
+    fun owner(): Owner? = if (token.isEmpty() || serverId.isEmpty() || userId.isEmpty()) null else Owner(serverId, userId)
     /** What the person signs in with */
     var userName by mutableStateOf(""); private set
     /** What others see. On a Jellyfin server both are one name. */
@@ -106,9 +110,10 @@ object Server {
     var library by mutableIntStateOf(0)
     /** The folders the home screen shows, to see later whether an administrator has changed them for this person */
     var shared: List<String>? = null
-    suspend fun compare() { val (t, was) = token to (shared ?: return); val now = list("/UserViews?userId=$userId").map { it.id }; if (t == token && now != was) { library++; changes++ } }
-    /** Goes up when something was watched or marked, so that screens load again */
-    var changes by mutableIntStateOf(0)
+    suspend fun compare() { val (t, was) = token to (shared ?: return); val now = list("/UserViews?userId=$userId").map { it.id }; if (t == token && now != was) { Kept.drop(owner()); library++; changes++ } }
+    /** Goes up when something was watched or marked, so that screens load again, and what is kept of them goes */
+    var changes: Int get() = turns.intValue; set(n) { turns.intValue = n; Kept.changed() }
+    private val turns = mutableIntStateOf(0)
     val deviceId get() = prefs.getString("device", "")!!
 
     fun begin(c: Context) {
@@ -117,8 +122,10 @@ object Server {
         address = prefs.getString("address", "")!!; name = prefs.getString("name", "")!!; token = prefs.getString("token", "")!!
         userId = prefs.getString("user", "")!!; userName = prefs.getString("userName", "")!!
         me = try { prefs.getString("me", null)?.let { JSONObject(it) } } catch (_: org.json.JSONException) { null }
+        // Versions up to 0.5.1 kept the id only in the list of servers
+        serverId = prefs.getString("serverId", "")!!.ifEmpty { Known.all.firstOrNull { it.address == address }?.id.orEmpty() }
     }
-    private fun save() = prefs.edit().putString("address", address).putString("name", name).putString("token", token).putString("user", userId).putString("userName", userName).putString("me", me?.toString()).remove("autoNext").apply()
+    private fun save() = prefs.edit().putString("address", address).putString("name", name).putString("token", token).putString("serverId", serverId).putString("user", userId).putString("userName", userName).putString("me", me?.toString()).remove("autoNext").apply()
 
     // Headers may only hold plain characters
     private fun plain(s: String) = s.filter { it.code in 32..126 && it != '"' && it != ',' }.ifBlank { "Android" }
@@ -149,7 +156,10 @@ object Server {
     suspend fun list(path: String): List<Item> { val t = ask("GET", path); return items(if (t.startsWith("[")) JSONArray(t) else JSONObject(t).optJSONArray("Items")) }
     suspend fun post(path: String, body: JSONObject? = JSONObject(), wait: Int = 20_000): String = ask("POST", path, body, wait)
     /** Asks for the person's settings, which other apps may have changed */
-    suspend fun look() { val t = token; val o = get("/Users/Me"); if (t == token) { me = o; userName = login(o); save() } }
+    suspend fun look() { val t = token; val o = get("/Users/Me"); if (t == token) {
+        // Other rights may mean that other titles are allowed
+        val was = me?.optJSONObject("Policy")?.toString(); if (was != null && was != o.optJSONObject("Policy")?.toString()) Kept.drop(owner())
+        me = o; userName = login(o); if (serverId.isEmpty()) serverId = o.text("ServerId"); save() } }
     /** Changes the one name a person has on a Jellyfin server, which wants everything about the person at once */
     suspend fun rename(to: String) { val o = get("/Users/Me"); post("/Users?userId=$userId", o.put("Name", to)) }
     private val one = Mutex()
@@ -200,14 +210,14 @@ object Server {
         val asked = tries.map { CoroutineScope(Dispatchers.IO).async { hello(it, 5000) } }
         asked.firstNotNullOfOrNull { it.await() }
     }
-    fun choose(f: Found) { Known.use(f); if (f.address != address) userName = ""; address = f.address; name = f.name; token = ""; userId = ""; save(); Match.fresh() }
+    fun choose(f: Found) { Known.use(f); if (f.address != address) userName = ""; address = f.address; name = f.name; serverId = f.id; token = ""; userId = ""; save(); Match.fresh() }
     suspend fun signIn(user: String, password: String) {
         val o = JSONObject(ask("POST", "/Users/AuthenticateByName", JSONObject().put("Username", user).put("Pw", password)))
         val u = o.getJSONObject("User")
-        userId = u.getString("Id"); userName = login(u); me = u
+        userId = u.getString("Id"); userName = login(u); me = u; serverId = o.text("ServerId").ifEmpty { serverId }
         token = o.getString("AccessToken"); save()
         // Another server may answer at this address by now
-        val at = address; always.launch(Dispatchers.Main) { withContext(Dispatchers.IO) { hello(at) }?.let { if (at == address && token.isNotEmpty()) { name = it.name; save() } } }
+        val at = address; always.launch(Dispatchers.Main) { withContext(Dispatchers.IO) { hello(at) }?.let { if (at == address && token.isNotEmpty()) { name = it.name; if (serverId.isEmpty()) serverId = it.id; save() } } }
     }
     /** What the server allows somebody without an account; null when it does not say, as other servers and older ones do */
     suspend fun welcome(): Welcome? = try { val o = JSONObject(ask("GET", "/Crabaret/Welcome")); Welcome(o.getBoolean("HasAdministrator"), o.getBoolean("MaySetUp"), o.getBoolean("MaySignUp")) } catch (_: IOException) { null } catch (_: org.json.JSONException) { null }
@@ -221,7 +231,7 @@ object Server {
         forget()
         always.launchQuietly { val c = URL("$a/Sessions/Logout").openConnection() as HttpURLConnection; try { c.requestMethod = "POST"; c.connectTimeout = 5000; c.readTimeout = 5000; c.setRequestProperty("Authorization", h); if (t.isNotEmpty()) c.responseCode } finally { c.disconnect() } }
     }
-    private fun forget() { Film.now?.close(); Marked.close(); token = ""; userId = ""; me = null; shared = null; Hub.forget(); save(); Web.clear() }
+    private fun forget() { Film.now?.close(); Marked.close(); Kept.drop(owner()); token = ""; userId = ""; me = null; shared = null; Hub.forget(); save(); Web.clear() }
     fun leave() { if (token.isNotEmpty()) signOut(); address = ""; name = ""; userName = ""; save(); Web.clear(); Match.fresh() }
 }
 data class Welcome(val ready: Boolean, val setUp: Boolean, val signUp: Boolean)

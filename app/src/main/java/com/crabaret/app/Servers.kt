@@ -62,7 +62,7 @@ object Known {
     fun kind(address: String, k: Kind) { if (all.any { it.address == address && it.kind != k }) keep(all.map { if (it.address == address) it.copy(kind = k) else it }) }
     /** The server in use has another address or name; it is the one that was chosen last */
     fun now(address: String, name: String) { val f = all.firstOrNull() ?: return; keep(all.map { if (it === f) it.copy(address = address, name = name) else it }) }
-    fun drop(address: String) = keep(all.filter { it.address != address })
+    fun drop(address: String) { all.filter { it.address == address }.forEach { Kept.dropServer(it.id) }; keep(all.filter { it.address != address }) }
 }
 
 /** One line of the list. [here]: whether it answers now; null: not known yet. */
