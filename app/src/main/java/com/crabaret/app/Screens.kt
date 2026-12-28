@@ -318,13 +318,15 @@ fun Details(p: DetailsPage, nav: Nav) {
         val i = item(Server.get("/Items/${p.id}?$u")); p.item = i; p.full = true; p.seen = Server.changes
         if (i.type == "Series") p.next = Server.list("/Shows/NextUp?$u&seriesId=${i.id}&limit=1&enableResumable=true").firstOrNull()
         if (p.similar.isEmpty()) p.similar = Server.list("/Items/${p.id}/Similar?$u&limit=12")
-    }; p.problem?.let { p.unloaded = it } }
+    }; p.unloaded = p.problem }
     // The episodes of the series, for its list and for the arrows on the page of an episode
     val series0 = p.item?.let { if (it.type == "Series") it.id else it.seriesId.ifEmpty { null } }
     LaunchedEffect(series0, Server.changes, retry) { val s = series0 ?: return@LaunchedEffect; p.episodes {
         // The seasons come first: without them a series of many would pass for a series of one
         if (p.item?.type == "Series") p.seasons = seasonsInOrder(Server.list("/Shows/$s/Seasons?$u&fields=Overview"))
-        allEpisodes(s) }; p.problem?.let { p.unloaded = it } }
+        allEpisodes(s) }; p.unloaded = p.problem }
+    // All of it again: a page that came only in part counts as fetched until it is told otherwise
+    fun reload() { p.problem = null; p.lost = null; p.full = false; again++; retry++ }
     val i = p.item
     if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else Center() }; return }
     val asking = rememberAsking(p)
@@ -383,15 +385,14 @@ fun Details(p: DetailsPage, nav: Nav) {
             item { Column(Modifier.padding(horizontal = Ui.side).widthIn(max = 720.dp)) {
                 if (f.narrow) { if (i.isEpisode) Numbered(14.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (steps) 6.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
                 p.problem?.takeIf { !series || it != p.lost }?.let { Text(it, Modifier.padding(top = 12.dp), 14.sp, color = Ui.negative)
-                    // All of it again: a page that came only in part counts as fetched until it is told otherwise
-                    if (it == p.unloaded) Button("Try again", Modifier.padding(top = 8.dp), main = false) { p.problem = null; p.full = false; again++; retry++ } }
+                    if (it == p.unloaded) Button("Try again", Modifier.padding(top = 8.dp), main = false) { reload() } }
                 if (p.said.isNotEmpty()) Text(p.said, Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, 14.sp, color = Ui.positive, leading = 1.35f)
                 if (i.tagline.isNotEmpty()) Text(i.tagline, Modifier.padding(top = 18.dp), 16.sp, 600)
                 if (i.overview.isNotEmpty()) { var all by remember { mutableStateOf(false) }; Text(i.overview, Modifier.padding(top = 12.dp).tap(if (all) "Show less" else "Show all") { all = !all }, color = Ui.muted, lines = if (all) 100 else 4) }
                 if (i.genres.isNotEmpty()) Text(i.genres.joinToString(", "), Modifier.padding(top = 12.dp), 14.sp, color = Ui.faint)
             } }
             if (series) {
-                if (all == null) item { val lost = p.lost; if (lost != null) Problem(lost) { p.problem = null; p.lost = null; retry++ } else Box(Modifier.fillMaxWidth().padding(30.dp), Alignment.Center) { Waiting() } }
+                if (all == null) item { val lost = p.lost; if (lost != null) Problem(lost) { reload() } else Box(Modifier.fillMaxWidth().padding(30.dp), Alignment.Center) { Waiting() } }
                 // One season needs no list of seasons
                 else if (p.seasons.size > 1) { item { Spacer(Modifier.height(18.dp)) }; items(p.seasons, { it.id }) { x -> SeasonRow(x, of(all, x)) { nav.open(SeasonPage(i.id, x.id, x).also { to -> to.seasons = p.seasons; to.episodes = all; to.show = i; to.next = p.next }) } } }
                 else if (all.isNotEmpty()) { item { Text("${all.count { it.played }} of ${all.size} watched", Modifier.padding(start = Ui.side, end = Ui.side, top = 22.dp, bottom = 4.dp), 14.sp, color = Ui.muted) }
