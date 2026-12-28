@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
+import java.io.ByteArrayOutputStream
 
 /** M2TS and MTS films (camcorders, Blu-ray) have 4 bytes of time before each transport packet of 188 bytes. The player only reads the bare packets. */
 object M2ts {
@@ -42,21 +43,29 @@ class Packets(private val from: (ByteArray, Int, Int) -> Int, private var at: Lo
     }
 }
 
+/** So much of the start of a film's file is kept, to read what its header says */
+private const val HEAD = 256 * 1024
+
 /** What the player reads through. Only the film's own file is looked at; subtitles and converted pieces pass as they are. */
 @OptIn(UnstableApi::class)
 class FilmData(private val from: DataSource.Factory) : DataSource.Factory {
-    private class Film(val address: String) { @Volatile var m2ts: Boolean? = null }
+    private class Film(val address: String) { @Volatile var m2ts: Boolean? = null; val head = ByteArrayOutputStream() }
     @Volatile private var film: Film? = null
     /** The address of the film's file, or null when the server converts it */
     fun film(address: String?) { film = address?.let { Film(it) } }
+    /** The first bytes of the film's file, as far as the player has read them in one go from the start */
+    fun head(): ByteArray = film?.head?.toByteArray() ?: ByteArray(0)
     override fun createDataSource(): DataSource = Source(from.createDataSource())
 
     private inner class Source(private val http: DataSource) : DataSource {
         private var packets: Packets? = null
+        /** Set while the film's file is read from its start */
+        private var head: ByteArrayOutputStream? = null
         override fun open(spec: DataSpec): Long {
-            packets = null
+            packets = null; head = null
             val f = film?.takeIf { it.address == spec.uri.toString() && spec.length == C.LENGTH_UNSET.toLong() }
             // The player always begins a film at its start, so what kind it is is known before the first jump
+            if (spec.position == 0L) head = f?.head?.apply { reset() }
             if (f == null || f.m2ts == false || f.m2ts == null && spec.position != 0L) return http.open(spec)
             val long = f.m2ts == true
             val start = if (long) M2ts.inFile(spec.position) else 0
@@ -66,10 +75,14 @@ class FilmData(private val from: DataSource.Factory) : DataSource.Factory {
             p.strip = f.m2ts == true; packets = p
             return if (!p.strip || length == C.LENGTH_UNSET.toLong()) length else M2ts.bare(start + length) - spec.position
         }
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int = packets?.read(buffer, offset, length) ?: http.read(buffer, offset, length)
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val n = packets?.read(buffer, offset, length) ?: http.read(buffer, offset, length)
+            head?.let { if (n > 0) it.write(buffer, offset, minOf(n, HEAD - it.size())); if (it.size() >= HEAD) head = null }
+            return n
+        }
         override fun addTransferListener(l: TransferListener) = http.addTransferListener(l)
         override fun getUri(): Uri? = http.uri
         override fun getResponseHeaders(): Map<String, List<String>> = http.responseHeaders
-        override fun close() { packets = null; http.close() }
+        override fun close() { packets = null; head = null; http.close() }
     }
 }
