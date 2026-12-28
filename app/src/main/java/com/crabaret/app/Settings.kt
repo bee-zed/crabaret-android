@@ -137,10 +137,10 @@ private fun Pick(label: String, options: List<Pair<String, String>>, chosen: Str
 @Composable
 fun Sure(title: String, text: String, yes: String, no: () -> Unit, does: () -> Unit) = Popup(title, no) {
     Text(text, Modifier.weight(1f, false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), color = Ui.muted)
-    FlowRow(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Button("Cancel", main = false, does = no); Danger(yes, does) }
+    FlowRow(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Button("Cancel", main = false, does = no); Danger(yes, does = does) }
 }
 @Composable
-private fun Danger(s: String, does: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).clip(Ui.pill).border(1.5.dp, Ui.negative, Ui.pill).tap(does = does).padding(horizontal = 22.dp, vertical = 10.dp), Alignment.Center) { Text(s, weight = 600, color = Ui.negative, leading = 1.3f) }
+private fun Danger(s: String, on: Boolean = true, does: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).tap(on = on, does = does).clip(Ui.pill).border(1.5.dp, Ui.negative, Ui.pill).padding(horizontal = 22.dp, vertical = 10.dp), Alignment.Center) { Text(s, weight = 600, color = Ui.negative, leading = 1.3f) }
 @Composable
 fun Input(label: String, value: String, help: String = "", keys: KeyboardType = KeyboardType.Text, secret: Boolean = false, last: Boolean = true, on: Boolean = true, wrong: String? = null, change: (String) -> Unit) {
     Text(label, Modifier.padding(top = 18.dp, bottom = 6.dp).clearAndSetSemantics { }, 14.sp, 600)
@@ -371,7 +371,7 @@ private fun Person(p: SettingPage, nav: Nav) {
             if (admin != policy.optBoolean("IsAdministrator")) { Server.post("/Users/$id/Policy", JSONObject(policy.toString()).put("IsAdministrator", admin)); policy.put("IsAdministrator", admin) }
             null }
     }
-    if (u != null && !me) { Spacer(Modifier.height(28.dp)); Danger("Delete $called") { sure = true } }
+    if (u != null && !me) { Spacer(Modifier.height(28.dp)); Danger("Delete $called", on = !p.work.busy) { sure = true } }
     if (sure && u != null) Sure("Delete $called", "Are you sure you wish to delete this user? What they have watched and their favourites are deleted too.", "Delete", { sure = false }) { sure = false; p.work.go("", ::leave) { Server.delete("/Users/${u.getString("Id")}"); null } }
 }
 /** Which folders somebody sees: every one, also those added later, or the chosen ones */
@@ -392,7 +392,7 @@ private fun Asking(p: SettingPage, nav: Nav) {
     Ended(p.work); Spacer(Modifier.height(22.dp))
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) {
         Button("Approve", on = !p.work.busy) { p.work.go("", ::leave) { Server.post("/Crabaret/Waiting/${u.text("Id")}", JSONObject().put("EnableAllFolders", every).put("EnabledFolders", JSONArray(some))); null } }
-        Danger("Refuse") { if (!p.work.busy) sure = true }
+        Danger("Refuse", on = !p.work.busy) { sure = true }
     }
     if (sure) Sure("Refuse ${u.text("Name")}", "The account is deleted. The person can ask again while people may sign up.", "Refuse", { sure = false }) { sure = false; p.work.go("", ::leave) { Server.delete("/Crabaret/Waiting/${u.text("Id")}"); null } }
 }
@@ -425,7 +425,7 @@ private fun Folder(p: SettingPage, nav: Nav) {
     Text("${kind(f.text("kind"))}\n$path", Modifier.padding(top = 4.dp), color = Ui.muted)
     Input("Name", name) { p.typed["name"] = it.take(60) }
     Ended(p.work); Save(p.work, on = name.isNotBlank() && name.trim() != f.text("name")) { change { l -> l.first { it.text("path") == path }.put("name", name.trim()) } }
-    Spacer(Modifier.height(28.dp)); Danger("Remove ${f.text("name")}") { sure = true }
+    Spacer(Modifier.height(28.dp)); Danger("Remove ${f.text("name")}", on = !p.work.busy) { sure = true }
     if (sure) Sure("Remove ${f.text("name")}", "It disappears from the server. The files stay where they are.", "Remove", { sure = false }) { sure = false; change { l -> l.removeAll { it.text("path") == path } } }
 }
 /** Walks through the folders of the device the server runs on, then asks what the chosen one holds */
@@ -471,6 +471,6 @@ private fun Converting(p: SettingPage, v: JSONObject) {
     Save(p.work, on = space != was) { val n = space.toIntOrNull() ?: 0; if (n !in 1..2000) p.work.say("The space must be between 1 and 2000 GB.") else set("prepareGb", n) { p.typed.remove("space") } }
     val no = ready.optJSONArray("refused").objects()
     if (no.isNotEmpty()) Group("Cannot be prepared") { no.forEach { x -> Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Text(x.text("name"), weight = 600); Text(x.text("reason"), size = 14.sp, color = Ui.muted) } } }
-    if (ready.optLong("bytes") > 0) { Spacer(Modifier.height(24.dp)); Danger("Delete prepared films") { sure = true } }
+    if (ready.optLong("bytes") > 0) { Spacer(Modifier.height(24.dp)); Danger("Delete prepared films", on = !p.work.busy) { sure = true } }
     if (sure) Sure("Delete prepared films", "The space becomes free, and preparing is switched off. Your own files stay where they are.", "Delete", { sure = false }) { sure = false; p.work.go("Prepared films deleted.") { Hub.clear(); null } }
 }
