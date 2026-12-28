@@ -4,7 +4,7 @@ The app for watching films and series from a [Crabaret server](../crabaret-serve
 
 Crabaret is a separate project and is not made or endorsed by the Jellyfin team.
 
-**State: early version, 0.3.2.** Tested on one phone, a Galaxy A20 with Android 11.
+**State: early version, 0.3.2.** Tested on one phone, a Galaxy A20e with Android 11.
 
 **Licence:** GNU General Public License, version 2 or (at your option) any later version, see `LICENSE`. The finished programs also contain parts under the Apache License 2.0, which fits with version 3 but not with version 2, so they are shared under version 3 (`LICENSE-GPL-3`).
 
