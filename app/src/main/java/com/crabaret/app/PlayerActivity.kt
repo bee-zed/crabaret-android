@@ -268,8 +268,8 @@ class PlayerActivity : ComponentActivity() {
         }
     }
     @Composable
-    private fun Silent(words: String, roomy: Boolean, offer: Boolean, place: Modifier) {
-        val box = place.clip(Ui.panel).background(Ui.glass).padding(horizontal = 18.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
+    private fun Silent(words: String, roomy: Boolean, offer: Boolean, modifier: Modifier) {
+        val box = modifier.clip(Ui.panel).background(Ui.glass).padding(horizontal = 18.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
         @Composable
         fun Say(modifier: Modifier = Modifier) = Text(words, modifier, 14.sp, 600, leading = 1.35f, align = androidx.compose.ui.text.style.TextAlign.Center)
         @Composable
