@@ -64,9 +64,9 @@ private fun Episode(i: Item, s: Selection, mark: () -> Unit, play: () -> Unit, d
 fun SeasonScreen(p: SeasonPage, nav: Nav) {
     val c = LocalContext.current; var again by remember { mutableIntStateOf(0) }; val f = LocalFrame.current
     LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val now = Server.changes; val t = Kept.ticket(); p.load { still(p.kept, { if (p.old) { p.item = null; p.episodes = null } }) {
-        val u = "userId=${Server.userId}"; val seasons = seasonsInOrder(Server.list("/Shows/${p.series}/Seasons?$u&fields=Overview"))
+        val u = "userId=${Server.userId}"; val seasons = p.unmarked { seasonsInOrder(Server.list("/Shows/${p.series}/Seasons?$u&fields=Overview")) }
         p.seasons = seasons; p.item = seasons.firstOrNull { it.id == p.id } ?: throw ServerError(404, "")
-        p.episodes = allEpisodes(p.series)
+        p.episodes = p.unmarked { allEpisodes(p.series) }
         if (p.show == null || p.old) p.show = item(Server.get("/Items/${p.series}?$u"))
         p.next = Server.list("/Shows/NextUp?$u&seriesId=${p.series}&limit=1&enableResumable=true").firstOrNull()
         p.full = true; p.seen = now; p.old = false

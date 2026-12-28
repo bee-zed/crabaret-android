@@ -278,7 +278,7 @@ fun Search(p: SearchPage, nav: Nav) {
 fun Details(p: DetailsPage, nav: Nav) {
     val c = LocalContext.current; val run = rememberCoroutineScope(); var again by remember { mutableIntStateOf(0) }; var retry by remember { mutableIntStateOf(0) }; val u = "userId=${Server.userId}"
     LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val t = Kept.ticket(); p.load {
-        val i = item(still(p.kept, { if (p.old) p.item = null }) { Server.get("/Items/${p.id}?$u") }); p.item = i; p.full = true; p.seen = Server.changes
+        val i = p.unmarked { item(still(p.kept, { if (p.old) p.item = null }) { Server.get("/Items/${p.id}?$u") }) }; p.item = i; p.full = true; p.seen = Server.changes
         if (i.type == "Series") p.next = Server.list("/Shows/NextUp?$u&seriesId=${i.id}&limit=1&enableResumable=true").firstOrNull()
         if (p.similar.isEmpty() || p.old) { p.similar = Server.list("/Items/${p.id}/Similar?$u&limit=12"); p.old = false }
         p.keep(t)
@@ -288,7 +288,7 @@ fun Details(p: DetailsPage, nav: Nav) {
     LaunchedEffect(series0, Server.changes, retry) { p.restore(p.kept, p::fill); val s = series0 ?: return@LaunchedEffect; val t = Kept.ticket(); p.episodes {
         // The seasons come first: without them a series of many would pass for a series of one
         if (p.item?.type == "Series") p.seasons = seasonsInOrder(Server.list("/Shows/$s/Seasons?$u&fields=Overview"))
-        allEpisodes(s).also { p.listed = t?.changes ?: -1 } }; p.unloaded = p.problem; p.keep(t) }
+        p.unmarked { allEpisodes(s) }.also { p.listed = t?.changes ?: -1 } }; p.unloaded = p.problem; p.keep(t) }
     // All of it again: a page that came only in part counts as fetched until it is told otherwise
     fun reload() { p.problem = null; p.lost = null; p.full = false; again++; retry++ }
     val i = p.item

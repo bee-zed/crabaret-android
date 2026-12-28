@@ -112,6 +112,8 @@ sealed class Watching(start: Item?) : Page() { var item by mutableStateOf(start)
     var said by mutableStateOf(""); val marking = mutableStateListOf<String>(); val selection = Selection()
     /** Some of the page is from what was kept, and is asked for again even though it is there */
     var old = false
+    /** Goes up with each mark made on the page, and how many of them the server has not answered yet */
+    var touched = 0; var pending by mutableIntStateOf(0)
     /** As of which change the episodes are */
     var listed = -1 }
 class DetailsPage(val id: String, start: Item?) : Watching(start) { var similar by mutableStateOf<List<Item>>(emptyList())
