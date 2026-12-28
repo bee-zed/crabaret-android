@@ -361,7 +361,7 @@ fun Details(p: DetailsPage, nav: Nav) {
                 } } } }
             item { Column(Modifier.padding(horizontal = Ui.side).widthIn(max = 720.dp)) {
                 if (f.narrow) { if (i.isEpisode) Numbered(14.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (steps) 6.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
-                p.problem?.takeIf { !series || it != p.lost }?.let { Text(it, Modifier.padding(top = 12.dp), 14.sp, color = Ui.negative)
+                p.problem?.takeIf { it != p.lost || !series && line == null }?.let { Text(it, Modifier.padding(top = 12.dp), 14.sp, color = Ui.negative)
                     if (it == p.unloaded) Button("Try again", Modifier.padding(top = 8.dp), main = false) { reload() } }
                 if (p.said.isNotEmpty()) Text(p.said, Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, 14.sp, color = Ui.positive, leading = 1.35f)
                 if (i.tagline.isNotEmpty()) Text(i.tagline, Modifier.padding(top = 18.dp), 16.sp, 600)
