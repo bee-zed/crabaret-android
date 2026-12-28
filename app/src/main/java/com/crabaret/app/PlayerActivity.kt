@@ -109,6 +109,9 @@ class PlayerActivity : ComponentActivity() {
     private fun widest(upright: Boolean): Boolean { film.filled = false; if (film.wide || film.tall && !upright) { turn(upright); return !isInMultiWindowMode }
         film.note = "The picture is as large as it can be without cutting it off."; return false }
 
+    /** Hands the film to another app, from where it is, and closes this player */
+    private fun elsewhere() { val i = film.item ?: return; Outside.open(this, i, film.here() * MS); finish() }
+
     // ---- brightness and volume, by moving a finger up or down
 
     /** 0 to 1, as the eye sees it; -1: as the phone has it. It belongs to this window, so the phone's own brightness is back when the player closes. */
@@ -237,7 +240,8 @@ class PlayerActivity : ComponentActivity() {
                 Icon(if (bright) Icons.sun else Icons.sound, 20.dp); Spacer(Modifier.width(12.dp)); Box(Modifier.size(120.dp, 4.dp).clip(Ui.pill).background(Color(0x4DFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(Ui.accent)) }
             } }
             note?.let { Text(it, Modifier.align(Alignment.TopCenter).displayCutoutPadding().padding(start = 14.dp, end = 14.dp, top = 68.dp).clip(Ui.pill).background(Ui.glass).padding(horizontal = 18.dp, vertical = 10.dp), 14.sp, 600) }
-            problem?.let { Column(Modifier.align(Alignment.Center).widthIn(max = 460.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(it, size = 17.sp, weight = 600, align = androidx.compose.ui.text.style.TextAlign.Center); Spacer(Modifier.height(18.dp)); Button("Try again") { tried = false; broken = false; open(here(), item == null) } } }
+            problem?.let { Column(Modifier.align(Alignment.Center).widthIn(max = 460.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(it, size = 17.sp, weight = 600, align = androidx.compose.ui.text.style.TextAlign.Center); Spacer(Modifier.height(18.dp)); Button("Try again") { tried = false; broken = false; open(here(), item == null) }
+                if (it == DAMAGED && item != null) { Spacer(Modifier.height(10.dp)); Button("Open in another app", icon = Icons.outside, main = false) { elsewhere() } } } }
             if (menu.isNotEmpty()) {
                 Box(Modifier.fillMaxSize().background(Color(0x8F000000)).pointerInput(Unit) { detectTapGestures { menu = "" } })
                 Column((if (roomy) Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(340.dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = sheet).clip(Ui.sheet)).background(Ui.surface).pointerInput(Unit) { detectTapGestures { } }.then(if (roomy) Modifier.displayCutoutPadding() else Modifier).verticalScroll(rememberScrollState()).padding(vertical = 18.dp)) {

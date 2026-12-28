@@ -58,6 +58,8 @@ object Outside {
                 ask.putExtra("subs", all.toTypedArray<android.os.Parcelable>()).putExtra("subs.name", link.words.map { it.name }.toTypedArray()); if (on != null) ask.putExtra("subs.enable", arrayOf<android.os.Parcelable>(Uri.parse(on.address))) }
             Device.playing(i.id, i.ticks); launcher?.launch(ask)
         } catch (_: ActivityNotFoundException) { say("No other app on this phone can play films. Install one, such as VLC or MX Player, or choose the built-in player in Settings, Playback.")
+        // Asked from the player while the app's first screen is being made again
+        } catch (_: IllegalStateException) { say("Open the film's page to open it in another app.")
         } catch (e: IOException) { say(words(e)) } catch (e: JSONException) { say(words(e)) } finally { busy = false } }
     }
     /** Some players say where the person stopped: then the server keeps the place. From others nothing is known. */
