@@ -158,8 +158,10 @@ object Server {
     /** Asks for the person's settings, which other apps may have changed */
     suspend fun look() { val t = token; val o = get("/Users/Me"); if (t == token) {
         // Other rights may mean that other titles are allowed
-        val was = me?.optJSONObject("Policy")?.toString(); if (was != null && was != o.optJSONObject("Policy")?.toString()) Kept.drop(owner())
-        me = o; userName = login(o); if (serverId.isEmpty()) serverId = o.text("ServerId"); save() } }
+        val was = me?.optJSONObject("Policy")?.toString(); val other = was != null && was != o.optJSONObject("Policy")?.toString()
+        me = o; userName = login(o); if (serverId.isEmpty()) serverId = o.text("ServerId"); save()
+        // Also what is on the screens is fetched again
+        if (other) { Kept.drop(owner()); library++; changes++ } } }
     /** Changes the one name a person has on a Jellyfin server, which wants everything about the person at once */
     suspend fun rename(to: String) { val o = get("/Users/Me"); post("/Users?userId=$userId", o.put("Name", to)) }
     private val one = Mutex()
