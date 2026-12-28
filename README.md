@@ -61,6 +61,8 @@ Another app gets a link that opens one film for twelve hours, without the person
 ## What does not, yet
 - Limits for users other than administrator or not; the settings only a Jellyfin server has: use its web app
 - Downloads, casting, music
+- Picture subtitles inside M2TS and MTS films
+- Sound in a format the player does not know, such as 5.1 AC-3 written the long way in an AVI: the app says so and offers another app
 - Picture subtitles while the server converts the film; the look of ASS subtitles
 - Being signed in to more than one server or user at a time. Used servers are remembered, but changing means signing in again
 - Updating the server from the app: it only says how
@@ -131,6 +133,9 @@ adb -s <name> install -r app/build/outputs/apk/release/app-release.apk
 | `Film.kt` | What plays: the player, the talk with the server about it, sleep timer, notification. It lives on without a screen |
 | `PlayerActivity.kt` | The screen that shows it: controls, menus, gestures, small window |
 | `Outside.kt` | Playing in another app |
+| `FilmData.kt` | Reading the film's file: M2TS and MTS packets, the start of the file |
+| `Sound.kt` | Noticing that a film's sound does not play |
+| `Failure.kt` | What to say when the player gives up |
 | `Profile.kt` | What this phone can play by itself |
 
 The font is Inter (SIL Open Font License, `FONT-LICENSE`). The Apache License is in `LICENSE-APACHE-2`.
