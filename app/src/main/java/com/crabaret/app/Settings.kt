@@ -275,7 +275,7 @@ private fun Display(p: SettingPage) { Group("On this phone") { Pick("Theme", the
 private fun OnPhone(p: SettingPage) {
     var used by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     // Counted again after clearing, and after another limit
-    LaunchedEffect(p.work.busy, Device.pictures) { used = withContext(Dispatchers.IO) { Pictures.used() } to Kept.used() }
+    LaunchedEffect(p.work.busy, Device.pictures) { used = withContext(Dispatchers.IO) { Pictures.tidy(); Pictures.used() } to Kept.used() }
     Group("Kept on this phone", "Pictures and pages are kept, so that screens open at once. What is not used for 30 days is deleted.") {
         Pick("Space for pictures", listOf(50, 120, 250, 500).map { "$it" to "$it MB" }, "${Device.pictures}", "The most they may take. Those not looked at for longest go first.") { Device.pictures(it.toInt()) }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { Text("Space used now", size = 16.sp, weight = 500, leading = 1.3f); Text(used?.let { (pictures, pages) -> "Pictures ${small(pictures)}, pages ${small(pages)}" } ?: "Counting", size = 14.sp, color = Ui.muted, leading = 1.35f) }

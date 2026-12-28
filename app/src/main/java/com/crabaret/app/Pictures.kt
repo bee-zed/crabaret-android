@@ -50,7 +50,7 @@ object Pictures {
     fun begin(c: Context) { dir = File(c.cacheDir, "pictures").apply { mkdirs() }; trim() }
     /** Deletes what was not used for 30 days, and what does not fit */
     fun trim() { always.launch { tidy() } }
-    @Synchronized private fun tidy() {
+    @Synchronized fun tidy() {
         val now = System.currentTimeMillis()
         // A half fetched picture that is this old was left by an app that was closed meanwhile
         val (parts, whole) = dir.listFiles().orEmpty().partition { it.name.endsWith(".part") }
