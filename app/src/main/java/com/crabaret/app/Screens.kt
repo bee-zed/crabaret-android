@@ -48,6 +48,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -194,12 +210,34 @@ private fun Spotlight(p: HomePage, nav: Nav) {
     val all = p.spotlight; val c = LocalContext.current; val pages = rememberPagerState { all.size }; val f = LocalFrame.current
     // Where the window is low, the first row below must still be in sight
     val high = if (f.low) (f.height * 0.66f).coerceIn(230f, 300f).dp else if (f.narrow) (LocalConfiguration.current.screenHeightDp * 0.68f).coerceIn(300f, 620f).dp else (f.height * 0.56f).coerceIn(300f, 560f).dp
-    LaunchedEffect(pages.settledPage) { delay(8000); if (all.size > 1 && !pages.isScrollInProgress) pages.animateScrollToPage((pages.settledPage + 1) % all.size) }
-    Box(Modifier.fillMaxWidth().height(high)) {
+    val slides = remember { Slides(pages.currentPage) }; val scope = rememberCoroutineScope(); val owner = LocalLifecycleOwner.current
+    // Zero when "Remove animations" is on in the phone's settings. Then nothing grows, fills or moves on by itself, as in the web app.
+    val moving = scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f
+    // As in the web app, it waits while a keyboard or a remote control points into it
+    var held by remember { mutableStateOf(false) }
+    val dragged by pages.interactionSource.collectIsDraggedAsState(); LaunchedEffect(dragged) { if (dragged) slides.restart() }
+    // Only while Home is in front: elsewhere this is gone, and behind the player or another app it stops
+    LaunchedEffect(all.size, moving, owner) { if (!moving) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = withFrameMillis { it }
+            while (all.size > 1 || !slides.full) {
+                val now = withFrameMillis { it }; val passed = now - last; last = now
+                slides.show(pages.currentPage)
+                if (pages.isScrollInProgress) continue
+                slides.settled()
+                if (held) continue
+                slides.pass(passed)
+                // Apart, so that a finger that stops the movement does not stop the time with it
+                slides.next(all.size)?.let { n -> launch(start = CoroutineStart.UNDISPATCHED) { pages.animateScrollToPage(n) } }
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(high).onFocusChanged { held = it.hasFocus }) {
         HorizontalPager(pages, Modifier.fillMaxSize()) { n -> val i = all[n]
             Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.open(i) }) {
-                Picture(i.backdrop, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade))
-                Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 34.dp).widthIn(max = 560.dp)) {
+                Box(Modifier.fillMaxSize().clipToBounds()) { Picture(i.backdrop, Modifier.fillMaxSize().graphicsLayer { val z = if (moving) slides.scale(n) else 1f; scaleX = z; scaleY = z; transformOrigin = TransformOrigin(0.62f, 0.4f) }) }
+                Box(Modifier.fillMaxSize().background(shade))
+                Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 48.dp).widthIn(max = 560.dp)) {
                     Name(i, !f.low, f.low); Spacer(Modifier.height(if (f.low) 6.dp else 10.dp)); Facts(i); if (i.overview.isNotEmpty()) { Spacer(Modifier.height(if (f.low) 4.dp else 8.dp)); Text(i.overview, lines = if (f.low) 1 else 2, color = Color(0xD9FFFFFF)) }
                     Spacer(Modifier.height(if (f.low) 10.dp else 16.dp)); FlowRow(Modifier, Arrangement.spacedBy(12.dp), Arrangement.spacedBy(8.dp)) {
                         val start = if (i.isFolder) p.starts[i.id] else i
@@ -208,7 +246,14 @@ private fun Spotlight(p: HomePage, nav: Nav) {
                 }
             }
         }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, bottom = 12.dp), Arrangement.spacedBy(6.dp)) { all.indices.forEach { Box(Modifier.width(26.dp).height(4.dp).clip(Ui.pill).background(if (it == pages.currentPage) Color.White else Color(0x57FFFFFF))) } }
+        // Each line can be tapped on a place 48 dp high, and the places touch, so that a near miss opens nothing
+        if (all.size > 1) Row(Modifier.align(Alignment.BottomStart).padding(start = Ui.side - 3.dp).selectableGroup()) { all.forEachIndexed { n, i -> val here = n == pages.currentPage; val words = "${i.name}, ${n + 1} of ${all.size}"
+            Box(Modifier.width(if (here) 50.dp else 34.dp).height(48.dp).semantics { contentDescription = words; selected = here }
+                .tap(role = Role.Tab) { slides.tap(n); scope.launch { pages.animateScrollToPage(n) } }
+                .drawBehind { val gap = 3.dp.toPx(); val at = Offset(gap, size.height - 16.dp.toPx()); val line = Size(size.width - 2 * gap, 4.dp.toPx()); val round = CornerRadius(line.height / 2)
+                    drawRoundRect(Color(0x57FFFFFF), at, line, round)
+                    val part = fill(n, pages.currentPage, if (slides.page == pages.currentPage) slides.time else 0L, moving)
+                    if (part > 0f) clipRect(right = at.x + line.width * part) { drawRoundRect(Color.White, at, line, round) } }) } }
     }
 }
 
