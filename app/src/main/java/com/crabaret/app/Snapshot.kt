@@ -5,6 +5,10 @@ import org.json.JSONObject
 
 // ---- how what a page shows is written down, and read again. Only what is named here is written, so nothing secret can slip in.
 
+/** A kept title with where the person is in it as a list has just said, if one has: the list is newer than what was kept */
+fun withState(kept: Item, listed: Item?) = if (listed == null || listed.id != kept.id) kept else
+    kept.copy(position = listed.position, percent = listed.percent, played = listed.played, favorite = listed.favorite, unplayed = listed.unplayed)
+
 /** The rows of Home are made of these, kept apart so that the titles in a chance order can be drawn anew for the next time.
  *  [latest] and [pool] go by the id of the library. */
 data class HomeParts(

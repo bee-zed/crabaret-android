@@ -37,4 +37,11 @@ class SnapshotTest {
         assertEquals("shown", toKeep("shown", 2, null, -1, now = 2))
         assertEquals(null, toKeep("shown", 1, "next", 1, now = 2))
     }
+    @Test fun `a list is newer than what was kept`() {
+        val kept = full.copy(position = 10, played = false, favorite = false, unplayed = 2, overview = "All of it")
+        val listed = full.copy(position = 0, percent = 0f, played = true, favorite = true, unplayed = 0, overview = "")
+        assertEquals(listed.copy(overview = "All of it"), withState(kept, listed))
+        assertEquals(kept, withState(kept, null))
+        assertEquals(kept, withState(kept, film("other")))
+    }
 }

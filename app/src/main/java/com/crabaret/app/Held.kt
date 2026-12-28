@@ -47,7 +47,7 @@ val DetailsPage.kept get() = "details|$id"
 fun DetailsPage.fill(o: JSONObject) {
     val i = o.item("item") ?: return; val n = o.item("next"); val like = o.items("similar"); val s = o.items("seasons"); val e = if (o.has("episodes")) o.items("episodes") else null
     if (full) return
-    item = i; next = n; similar = like; seasons = s; if (episodes == null) episodes = e; old = true
+    item = withState(i, item); next = n; similar = like; seasons = s; if (episodes == null) episodes = e; old = true
 }
 /** Only when all of the page is as of now: what was asked before something changed is not kept */
 fun DetailsPage.keep(t: Ticket?) {
@@ -64,7 +64,7 @@ fun SeasonPage.fill(o: JSONObject) {
     val s = o.items("seasons"); val i = o.item("item") ?: return; val e = o.items("episodes"); val of = o.item("show"); val n = o.item("next")
     // A page that came from another season of the series has all of it already
     if (full || episodes != null) return
-    seasons = s; item = i; episodes = e; if (show == null) { show = of; old = true }; next = n
+    seasons = s; item = withState(i, item); episodes = e; if (show == null) { show = of; old = true }; next = n
 }
 fun SeasonPage.keep(t: Ticket?) {
     val i = item ?: return; val e = episodes ?: return
