@@ -30,7 +30,7 @@ fun PlayButton(i: Item, modifier: Modifier = Modifier, number: Boolean = false, 
     else Row(modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min), Arrangement.spacedBy(2.dp)) {
         Button(words, Modifier.weight(1f).fillMaxHeight(), Icons.play, shape = first) { does(i.position) }
         val again = "Start from the beginning"
-        Box(Modifier.hint(again).width(48.dp).fillMaxHeight().heightIn(min = 48.dp).tap { does(0) }.clip(last).background(Ui.primary).semantics { contentDescription = again }, Alignment.Center) { Icon(Icons.restart, 22.dp, Ui.onPrimary) }
+        Box(Modifier.hint(again).width(48.dp).fillMaxHeight().heightIn(min = 48.dp).tap(shape = last) { does(0) }.clip(last).background(Ui.primary).semantics { contentDescription = again }, Alignment.Center) { Icon(Icons.restart, 22.dp, Ui.onPrimary) }
     }
 }
 

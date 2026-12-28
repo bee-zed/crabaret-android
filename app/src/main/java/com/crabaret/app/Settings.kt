@@ -140,7 +140,7 @@ fun Sure(title: String, text: String, yes: String, no: () -> Unit, does: () -> U
     FlowRow(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { Button("Cancel", main = false, does = no); Danger(yes, does = does) }
 }
 @Composable
-private fun Danger(s: String, on: Boolean = true, does: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).tap(on = on, does = does).clip(Ui.pill).border(1.5.dp, Ui.negative, Ui.pill).padding(horizontal = 22.dp, vertical = 10.dp), Alignment.Center) { Text(s, weight = 600, color = Ui.negative, leading = 1.3f) }
+private fun Danger(s: String, on: Boolean = true, does: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).tap(on = on, shape = Ui.pill, does = does).clip(Ui.pill).border(1.5.dp, Ui.negative, Ui.pill).padding(horizontal = 22.dp, vertical = 10.dp), Alignment.Center) { Text(s, weight = 600, color = Ui.negative, leading = 1.3f) }
 @Composable
 fun Input(label: String, value: String, help: String = "", keys: KeyboardType = KeyboardType.Text, secret: Boolean = false, last: Boolean = true, on: Boolean = true, wrong: String? = null, change: (String) -> Unit) {
     Text(label, Modifier.padding(top = 18.dp, bottom = 6.dp).clearAndSetSemantics { }, 14.sp, 600)

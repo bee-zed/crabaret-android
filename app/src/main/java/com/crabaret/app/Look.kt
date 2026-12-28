@@ -41,8 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -50,7 +48,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -140,28 +140,28 @@ object Icons {
 @Composable
 fun Icon(i: ImageVector, size: Dp = 22.dp, color: Color = Ui.text, words: String? = null) = Image(rememberVectorPainter(i), words, Modifier.size(size), colorFilter = ColorFilter.tint(color))
 
-/** Something to tap: it dims while it is pressed, and has an outline while a keyboard or a remote control points at it */
+/** Something to tap: it dims while it is pressed, and has an outline while a keyboard or a remote control points at it. [shape]: what the outline follows. */
 @Composable
-fun Modifier.tap(words: String? = null, on: Boolean = true, role: Role = Role.Button, held: (() -> Unit)? = null, does: () -> Unit): Modifier {
+fun Modifier.tap(words: String? = null, on: Boolean = true, role: Role = Role.Button, held: (() -> Unit)? = null, shape: Shape = Ui.media, does: () -> Unit): Modifier {
     val s = remember { MutableInteractionSource() }; val down by s.collectIsPressedAsState(); val here by s.collectIsFocusedAsState(); val ring = Ui.accent
     // Not alpha(): that adds and removes a layer, and what is behind a button that is switched on was then not drawn again
     val strong = if (!on) 0.45f else if (down) 0.62f else 1f
-    return this.graphicsLayer { alpha = strong }.then(if (here) Modifier.drawWithContent { drawContent(); val w = 2.dp.toPx(); drawRoundRect(ring, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(10.dp.toPx()), Stroke(w)) } else Modifier).then(if (held == null) Modifier.clickable(s, null, on, words, role, does) else Modifier.combinedClickable(s, null, on, words, role, "Select", held, onClick = does))
+    return this.graphicsLayer { alpha = strong }.then(if (here) Modifier.drawWithContent { drawContent(); val w = 2.dp.toPx(); translate(w / 2, w / 2) { drawOutline(shape.createOutline(Size(size.width - w, size.height - w), layoutDirection, this), ring, style = Stroke(w)) } } else Modifier).then(if (held == null) Modifier.clickable(s, null, on, words, role, does) else Modifier.combinedClickable(s, null, on, words, role, "Select", held, onClick = does))
 }
 @Composable
 fun IconButton(i: ImageVector, words: String, modifier: Modifier = Modifier, color: Color = Ui.text, size: Dp = 22.dp, place: Dp = 48.dp, ground: Color = Color.Transparent, on: Boolean = true, does: () -> Unit) =
-    Box(modifier.hint(words).size(place).clip(Ui.pill).background(ground).tap(on = on, does = does).semantics { contentDescription = words }, Alignment.Center) { Icon(i, size, color) }
+    Box(modifier.hint(words).size(place).clip(Ui.pill).background(ground).tap(on = on, shape = Ui.pill, does = does).semantics { contentDescription = words }, Alignment.Center) { Icon(i, size, color) }
 
 @Composable
 fun Button(s: String, modifier: Modifier = Modifier, icon: ImageVector? = null, main: Boolean = true, on: Boolean = true, shape: Shape = Ui.pill, does: () -> Unit) =
-    Row(modifier.heightIn(min = 48.dp).tap(on = on, does = does).clip(shape).background(if (main) Ui.primary else Ui.tonal).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 48.dp).tap(on = on, shape = shape, does = does).clip(shape).background(if (main) Ui.primary else Ui.tonal).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
         val c = if (main) Ui.onPrimary else Ui.text
         if (icon != null) { Icon(icon, 20.dp, c); Spacer(Modifier.width(8.dp)) }
         Text(s, weight = 600, color = c, lines = 2, align = TextAlign.Center, leading = 1.3f)
     }
 @Composable
 fun Chip(s: String, chosen: Boolean, does: () -> Unit) =
-    Box(Modifier.heightIn(min = 40.dp).clip(Ui.pill).background(if (chosen) Ui.primary else Ui.tonal).tap(does = does).padding(horizontal = 16.dp), Alignment.Center) { Text(s, size = 14.sp, weight = 600, color = if (chosen) Ui.onPrimary else Ui.text, lines = 1) }
+    Box(Modifier.heightIn(min = 40.dp).clip(Ui.pill).background(if (chosen) Ui.primary else Ui.tonal).tap(shape = Ui.pill, does = does).padding(horizontal = 16.dp), Alignment.Center) { Text(s, size = 14.sp, weight = 600, color = if (chosen) Ui.onPrimary else Ui.text, lines = 1) }
 
 /** Goes up when a form is sent: passwords that were shown are hidden again */
 object Secrets { var turn by mutableIntStateOf(0); private set; fun hide() { turn++ } }

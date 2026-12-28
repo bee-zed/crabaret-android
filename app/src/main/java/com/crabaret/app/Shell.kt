@@ -139,7 +139,7 @@ private fun Avatar(nav: Nav, a: Account, art: Boolean, wide: Boolean = false) { 
     @Composable
     fun Round() = Box(Modifier.size(48.dp), Alignment.Center) { if (art) Box(Modifier.size(44.dp).clip(Ui.pill).background(Color(0x80060709))); if (art) OnArt { Face(36.dp) } else Face(38.dp); if (new) Mark(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp)) }
     Box { if (wide) Row(Modifier.fillMaxWidth().tap { a.open = true }.semantics(true) { contentDescription = "$words. ${Server.shown}, ${Server.name}" }, verticalAlignment = Alignment.CenterVertically) { Round(); Spacer(Modifier.width(10.dp)); Column(Modifier.clearAndSetSemantics { }) { Text(Server.shown, weight = 700, lines = 1, leading = 1.3f); Text(Server.name, size = 13.sp, color = Ui.muted, lines = 1, leading = 1.35f) } }
-        else Box(Modifier.hint("Account menu").tap { a.open = true }.semantics(true) { contentDescription = words }) { Round() }
+        else Box(Modifier.hint("Account menu").tap(shape = Ui.pill) { a.open = true }.semantics(true) { contentDescription = words }) { Round() }
         if (a.open) Menu(nav, a, !art && !wide) }
 }
 /** Below the avatar, or [beside] it. It never leaves the window. */
