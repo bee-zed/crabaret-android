@@ -13,6 +13,8 @@ const val SLIDE_MS = 9000L
 const val ZOOM_MS = 16_000L
 /** How often the pager shows the suggestions again before it runs out of pages: with six of them, 15 hours of Home in front */
 const val ROUNDS = 2000
+/** The rest between two steps while nothing moves sideways: with the wait for the next frame, about 20 steps a second */
+const val TICK_MS = 40L
 /** The most that one step counts: the first frame after a while away must not count all of that while */
 private const val STEP_MS = 100L
 

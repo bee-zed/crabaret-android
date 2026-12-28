@@ -199,10 +199,11 @@ private fun Spotlight(p: HomePage, nav: Nav) {
                 slides.show(pages.currentPage)
                 if (pages.isScrollInProgress) continue
                 slides.settled()
-                if (held) continue
-                slides.pass(passed)
-                // Apart, so that a finger that stops the movement does not stop the time with it
-                slides.next(all.size)?.let { n -> scope.launch(start = CoroutineStart.UNDISPATCHED) { if (n < round) pages.animateScrollToPage(n) else pages.scrollToPage(round / 2 + n % all.size) } }
+                if (!held) { slides.pass(passed)
+                    // Apart, so that a finger that stops the movement does not stop the time with it
+                    slides.next(all.size)?.let { n -> scope.launch(start = CoroutineStart.UNDISPATCHED) { if (n < round) pages.animateScrollToPage(n) else pages.scrollToPage(round / 2 + n % all.size) } } }
+                // While nothing moves sideways, the picture and the line change too slowly for the eye to need every frame. Drawing each one cost an old phone most of a processor core.
+                delay(TICK_MS)
             }
         }
     }
