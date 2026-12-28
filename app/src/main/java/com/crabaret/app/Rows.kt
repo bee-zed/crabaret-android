@@ -42,3 +42,16 @@ fun unrepeated(rows: List<Shelf>, because: List<Shelf>): List<Shelf> {
     val shown = because.flatMap { it.items }.map { it.id }.toSet()
     return rows.filterNot { r -> r.items.all { it.id in shown } }
 }
+
+/** Marks of the app's own rows that a row of the server stands in for */
+const val GENRE = "genre"; const val LIKED = "liked"
+
+/** The home screen from top to bottom: the app's rows, "Because you watched", then what the server proposes.
+ *  The server's rows by genre take the place of the app's own, which are shown only once it is [known] that the server sends
+ *  none: shown first and taken away again, they would move under the finger. The server's row of favourites is left out
+ *  where the app shows its own, which stands higher and also shows just a few. */
+fun home(main: List<Shelf>, because: List<Shelf>, proposed: List<Shelf>, known: Boolean): List<Shelf> {
+    val extra = unrepeated(proposed, because).filterNot { it.of == "row-favourites" && main.any { m -> m.of == LIKED } }
+    val genres = if (known && extra.isEmpty()) main.filter { it.of == GENRE } else emptyList()
+    return main.filter { it.of != GENRE } + because + genres + extra
+}

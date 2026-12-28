@@ -15,7 +15,7 @@ Crabaret is a separate project and is not made or endorsed by the Jellyfin team.
 - Looking for a newer version of the app once a day, and installing it after a press (see "Updates")
 - About: version, licence, source, and all parts with their licences
 - Home, libraries with sorting, film and series pages, seasons, search, favourites
-- With Crabaret Server 0.5.0 or later, Home also has the rows the server proposes (a genre, a decade, favourites and more), below the others. A tap on the name of a row shows all of it, where the server can list that. Other servers are not asked, or say that they have none, and Home is as before
+- With Crabaret Server 0.5.0 or later, Home also has the rows the server proposes (genres, a decade, short films and more), below the others. They take the place of the app's own rows by genre, and the server's row of favourites is left out where the app shows "My favourites". A tap on the name of a row shows all of it, where the server can list that. Other servers are not asked, or say that they have none, and Home is as before
 - Until a picture is there, a blurred likeness of it stands in its place, when the server sends one (BlurHash: Jellyfin, and Crabaret Server from 0.4.6). Title logos, faces and the pictures offered by Identify have none
 - A series lists its seasons; each season has a page of its own, with arrows to the one before and after and a list to jump to any. The page of an episode leads to the ones before and after it, across seasons
 - What was begun shows "Resume" with "Start from the beginning" beside it, on Home and on every page

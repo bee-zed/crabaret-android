@@ -107,7 +107,6 @@ private fun Name(i: Item, big: Boolean = true, low: Boolean = false) { val s = i
     else Text(s, Modifier.semantics { heading() }, if (big) 32.sp else 26.sp, 800, leading = 1.1f, tight = true, lines = if (low) 2 else 3) }
 val shade = Brush.verticalGradient(0f to Color(0x73060709), 0.35f to Color(0x40060709), 0.7f to Color(0xD1060709), 1f to Color(0xFF0B0C0E))
 
-private const val GENRE = "genre"
 /** The libraries this app can show */
 fun libraries(all: List<Item>) = all.filter { it.collection in listOf("movies", "tvshows", "homevideos", "") }
 private fun kinds(view: Item) = when (view.collection) { "movies" -> "Movie"; "tvshows" -> "Series"; else -> "Movie,Series,Video" }
@@ -153,7 +152,7 @@ fun Home(p: HomePage, nav: Nav) {
         p.views = v
         // The row of new titles leaves out what was watched, so the rest of each library follows it
         val byLibrary = latest.flatMap { (w, l) -> val new = l.await(); val ids = new.map { it.id }.toSet(); listOf(Shelf("New in ${w.name}", new, false, w), Shelf("More from ${w.name}", p.pool[w.id].orEmpty().filter { it.id !in ids }.take(20), false, w)) }
-        p.shelves = (listOf(Shelf("Continue watching", resume.await(), true), Shelf("Next up", next.await(), true), Shelf("My favourites", liked.await(), false)) + byLibrary + p.genres.map { (name, l) -> Shelf(name, l, false, of = GENRE) }).filter { it.items.isNotEmpty() }
+        p.shelves = (listOf(Shelf("Continue watching", resume.await(), true), Shelf("Next up", next.await(), true), Shelf("My favourites", liked.await(), false, of = LIKED)) + byLibrary + p.genres.map { (name, l) -> Shelf(name, l, false, of = GENRE) }).filter { it.items.isNotEmpty() }
         p.seen = Server.changes
     } } }
     // On its own, so that the other rows neither wait for it nor fail with it
@@ -173,12 +172,13 @@ fun Home(p: HomePage, nav: Nav) {
         try { p.proposed = rows(Server.text("/Crabaret/Home/Rows?userId=${Server.userId}&$FIELDS")); p.proposedSeen = now }
         // A server that does not have them yet is not asked again until something changes
         catch (e: ServerError) { if (e.code == 404) { p.proposed = emptyList(); p.proposedSeen = now } } catch (_: java.io.IOException) {}
+        p.proposedKnown = true
     }
     // The episode each series above would start with. On its own as well.
     LaunchedEffect(p.spotlight, Server.changes) { p.spotlight.filter { it.type == "Series" }.forEach { s ->
         val e = try { startEpisode(s.id) } catch (_: java.io.IOException) { null } catch (_: org.json.JSONException) { null }
         p.starts = p.starts + (s.id to e) } }
-    val main = p.shelves; val shelves = main?.let { it.filter { s -> s.of != GENRE } + p.because + it.filter { s -> s.of == GENRE } + unrepeated(p.proposed, p.because) }
+    val main = p.shelves; val shelves = main?.let { home(it, p.because, p.proposed, known = !asked || p.proposedKnown) }
     if (shelves == null) { val e = p.problem; if (e != null) Problem(e) { again++ } else Center(); return }
     LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 28.dp)) {
         item { if (p.spotlight.isNotEmpty()) OnArt { Spotlight(p, nav) } else Column(Modifier.statusBarsPadding().padding(start = Ui.side, end = FACE)) { Title("Home") } }

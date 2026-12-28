@@ -57,6 +57,21 @@ class RowsTest {
         assertEquals(listOf("some"), unrepeated(server, because).map { it.name })
         assertEquals(server, unrepeated(server, emptyList()))
     }
+    @Test fun `the server's rows take the place of the app's rows by genre and its own favourites`() {
+        fun shelf(name: String, of: String? = null) = Shelf(name, rows(answer(row(name, name))).single().items, false, of = of)
+        val main = listOf(shelf("Next up"), shelf("My favourites", LIKED), shelf("Comedy", GENRE))
+        val because = listOf(shelf("Because"))
+        val proposed = rows(answer(row("genre-comedy", "x"), row("favourites", "y")))
+        fun names(proposed: List<Shelf>, known: Boolean) = home(main, because, proposed, known).joinToString { it.name }
+        assertEquals("Next up, My favourites, Because, genre-comedy", names(proposed, true))
+        // Until the server has answered the app's own are held back, so that they do not come and go
+        assertEquals("Next up, My favourites, Because", names(emptyList(), false))
+        // A server without rows: as before
+        assertEquals("Next up, My favourites, Because, Comedy", names(emptyList(), true))
+        // Without a row of its own, the app shows the server's favourites
+        assertEquals("Next up, favourites", home(main.take(1), emptyList(), proposed.drop(1), true).joinToString { it.name })
+    }
+
     @Test fun `only a Crabaret server that does not sign out for it is asked`() {
         assertTrue(proposes(Kind("Crabaret", "0.5.0", 2, 1))); assertTrue(proposes(Kind("Crabaret", "0.3.0", 2, 1)))
         assertFalse("0.2.0", proposes(Kind("Crabaret", "", 1, 1))); assertFalse(proposes(Kind("Jellyfin", "10.11.11"))); assertFalse(proposes(Kind("", ""))); assertFalse(proposes(null))

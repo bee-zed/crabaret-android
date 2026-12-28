@@ -88,7 +88,9 @@ class HomePage : Page() { var library = 0;
     /** Titles like the ones watched last. They come after the rest of the page; [after] holds what was watched when they were chosen. */
     var because by mutableStateOf<List<Shelf>>(emptyList()); var after: List<String>? = null; var chosen = 0L; var becauseSeen = -1
     /** The rows the server proposes. They stand below everything else. */
-    var proposed by mutableStateOf<List<Shelf>>(emptyList()); var proposedSeen = -1 }
+    var proposed by mutableStateOf<List<Shelf>>(emptyList()); var proposedSeen = -1
+    /** The server was asked and the try is over, well or badly: only then is it known whether the app's own rows by genre are needed */
+    var proposedKnown by mutableStateOf(false) }
 class SearchPage : Page() { var text by mutableStateOf(""); var found by mutableStateOf<List<Item>?>(null) }
 class FavouritesPage : Page() { var all by mutableStateOf<List<Item>?>(null) }
 class SettingsPage : Page() { /** What stands beside the list when nothing was chosen yet */
