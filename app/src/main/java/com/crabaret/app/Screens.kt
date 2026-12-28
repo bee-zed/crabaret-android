@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,6 +53,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -203,7 +204,8 @@ private fun Spotlight(p: HomePage, nav: Nav) {
     }
     Box(Modifier.fillMaxWidth().height(high).onFocusChanged { held = it.hasFocus }) {
         HorizontalPager(pages, Modifier.fillMaxSize()) { n -> val i = all[n]
-            Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.open(i) }) {
+            // A tap anywhere on the picture opens it, but it is no stop for a keyboard: that stop had no outline, and the suggestions waited with nothing to show why. "More info" does the same and has one.
+            Box(Modifier.fillMaxSize().pointerInput(i, nav) { detectTapGestures { nav.open(i) } }) {
                 Box(Modifier.fillMaxSize().clipToBounds()) { Picture(i.backdrop, Modifier.fillMaxSize().graphicsLayer { val z = if (moving) slides.scale(n) else 1f; scaleX = z; scaleY = z; transformOrigin = TransformOrigin(0.62f, 0.4f) }) }
                 Box(Modifier.fillMaxSize().background(shade))
                 Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 48.dp).widthIn(max = 560.dp)) {
