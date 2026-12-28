@@ -56,7 +56,9 @@ object Pictures {
         val (parts, whole) = dir.listFiles().orEmpty().partition { it.name.endsWith(".part") }
         parts.filter { now - it.lastModified() > STAMP }.forEach { it.delete() }
         val all = whole.map { Stored(it.name, it.length(), it.lastModified()) }
-        val gone = evict(all, limit, now).filter { File(dir, it).delete() }.toSet()
+        // Over the limit, a tenth is made free, or each further picture would have every file looked at again
+        val room = if (all.sumOf { it.size } > limit) limit / 10 * 9 else limit
+        val gone = evict(all, room, now).filter { File(dir, it).delete() }.toSet()
         bytes.set(all.filter { it.name !in gone }.sumOf { it.size })
     }
     /** How many bytes the pictures take */
