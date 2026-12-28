@@ -81,7 +81,9 @@ sealed class Page { val list = LazyListState(); val grid = LazyGridState(); var 
     /** A picture reaches up behind the clock */
     var art by mutableStateOf(false)
     /** What was kept of the page has been read, or there is nothing */
-    var looked by mutableStateOf(false) }
+    var looked by mutableStateOf(false)
+    /** Why what it shows could not be fetched again */
+    var stale by mutableStateOf<String?>(null) }
 class HomePage : Page() { var library = 0;
     /** What the app's own rows are made of, and the chance order that is kept for the next opening */
     var parts: HomeParts? = null; var ahead: Ahead? = null
@@ -121,6 +123,8 @@ sealed class Watching(start: Item?) : Page() { var item by mutableStateOf(start)
 class DetailsPage(val id: String, start: Item?) : Watching(start) { var similar by mutableStateOf<List<Item>>(emptyList())
     /** Why the episodes did not come */
     var lost by mutableStateOf<String?>(null)
+    /** Why the episodes that are shown could not be fetched again */
+    var staleList by mutableStateOf<String?>(null)
     /** What went wrong while the page was fetched: that can be asked for again, unlike a mark the server refused */
     var unloaded by mutableStateOf<String?>(null) }
 class SeasonPage(val series: String, val id: String, start: Item?) : Watching(start) { var show by mutableStateOf<Item?>(null) }

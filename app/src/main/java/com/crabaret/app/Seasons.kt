@@ -63,7 +63,7 @@ private fun Episode(i: Item, s: Selection, mark: () -> Unit, play: () -> Unit, d
 @Composable
 fun SeasonScreen(p: SeasonPage, nav: Nav) {
     val c = LocalContext.current; var again by remember { mutableIntStateOf(0) }; val f = LocalFrame.current
-    LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val now = Server.changes; val t = Kept.ticket(); p.load { still(p.kept, { if (p.old) { p.item = null; p.episodes = null } }) {
+    LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val now = Server.changes; val t = Kept.ticket(); p.refresh({ p.item != null && p.episodes != null }) { still(p.kept, { if (p.old) { p.item = null; p.episodes = null } }) {
         val u = "userId=${Server.userId}"; val seasons = p.unmarked { seasonsInOrder(Server.list("/Shows/${p.series}/Seasons?$u&fields=Overview")) }
         p.seasons = seasons; p.item = seasons.firstOrNull { it.id == p.id } ?: throw ServerError(404, "")
         p.episodes = p.unmarked { allEpisodes(p.series) }
@@ -83,6 +83,8 @@ fun SeasonScreen(p: SeasonPage, nav: Nav) {
     val steps = p.seasons.size > 1; val wide = if (f.low || f.width < 400) 88.dp else if (f.narrow) 100.dp else 150.dp; val high = wide * 1.5f
     @Composable
     fun Step(next: Boolean) { val to = if (next) after else before; if (steps) Box(Modifier.height(high), Alignment.Center) { Beside(next, "season", go = to?.let { { go(it) } }) } }
+    val line = notice(p.stale, true)
+    UnderNotice(line, { p.full = false; again++ }) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 32.dp)) {
             item { OnArt { Box(Modifier.fillMaxWidth().background(Ui.raised)) { Picture(show?.backdrop ?: s.backdrop ?: show?.wide, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
@@ -118,8 +120,9 @@ fun SeasonScreen(p: SeasonPage, nav: Nav) {
             episodeRows(mine, p.selection, { x -> p.watched(x.id, !x.played) { it.id == x.id } }, { x, from -> play(c, x, from) }) { x -> nav.open(x) }
         }
         val moved by remember { derivedStateOf { p.list.firstVisibleItemIndex > 0 || p.list.firstVisibleItemScrollOffset > 80 } }; val selecting = p.selection.on
-        TopShade(moved); LaunchedEffect(moved, selecting) { p.art = !moved && !selecting }
+        if (line == null) TopShade(moved); LaunchedEffect(moved, selecting, line == null) { p.art = line == null && !moved && !selecting }
         BackHandler(selecting) { p.selection.end() }
         if (selecting) SelectionBar(p.selection) { p.selection.all(mine) } else OnArt { Box(Modifier.statusBarsPadding().padding(6.dp)) { IconButton(Icons.back, "Back", ground = if (moved) Ui.raised else Color(0x99101215), place = 44.dp) { nav.back() } } }
+    }
     }
 }

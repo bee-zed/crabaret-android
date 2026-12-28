@@ -42,7 +42,7 @@ Crabaret is a separate project and is not made or endorsed by the Jellyfin team.
 - Settings, in one list with the same names as in the web app: first your own, then the server's, which only administrators see
 - A start that never comes ends in a message after a minute at most, and can be cancelled before. Leaving during the start gives the server's converter back, and the place in the film is kept
 - Dark and light theme. Pictures of films and the player stay dark in both
-- Home, the list of libraries, a library's first part and the pages of films, series and seasons are kept on the phone: they open at once with what they showed last, then take what the server says now. Each person on each server has their own, kept for 30 days at most and 5 MB together, and deleted on signing out
+- Home, the list of libraries, a library's first part and the pages of films, series and seasons are kept on the phone: they open at once with what they showed last, then take what the server says now. When the server cannot be reached, a line at the top says so and has "Try again". Each person on each server has their own, kept for 30 days at most and 5 MB together, and deleted on signing out
 - Pictures are kept up to 120 MB, or what you choose; those not looked at for 30 days are deleted. Settings, Display shows the space used and has "Clear"
 
 ## Settings
@@ -122,6 +122,7 @@ adb -s <name> install -r app/build/outputs/apk/release/app-release.apk
 | `Trim.kt` | What is deleted of what is kept |
 | `Kept.kt`, `Store.kt` | Kept pages: when they are written and dropped; their files |
 | `Snapshot.kt`, `Held.kt` | How a page is written down, and shown again |
+| `Notice.kt` | The line that says a page could not be fetched again |
 | `HomeData.kt` | What Home is made of: fetching and keeping it |
 | `Blur.kt` | The blurred placeholder shown until a picture is there (BlurHash) |
 | `Look.kt` | Colours for dark and light, text, icons, buttons, fields |

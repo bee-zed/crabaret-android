@@ -72,6 +72,8 @@ private suspend fun attempt(work: suspend () -> Unit): String? = try { work(); n
 suspend fun Page.load(work: suspend () -> Unit) { problem = attempt(work) }
 /** The episodes of the series. Why they did not come is kept apart, as other loads on the page come and go. */
 suspend fun DetailsPage.episodes(fetch: suspend () -> List<Item>) { lost = null; val e = attempt { episodes = fetch() }; problem = e; lost = e.takeIf { episodes == null } }
+/** As [episodes], for the page: when some are shown already, the trouble is told at the top, with the rest of the page's */
+suspend fun DetailsPage.episodesAgain(fetch: suspend () -> List<Item>) { episodes(fetch); staleList = problem.takeIf { episodes != null }; if (staleList != null) problem = null }
 /** The episode a series would start with: what comes next, or else from the first again */
 suspend fun startEpisode(series: String): Item? = Server.list("/Shows/NextUp?userId=${Server.userId}&seriesId=$series&limit=1&enableResumable=true").firstOrNull()
     ?: startOf(inOrder(Server.list("/Shows/$series/Episodes?userId=${Server.userId}&isMissing=false")))
@@ -147,22 +149,27 @@ suspend fun because(titles: List<Item>): List<Shelf> {
 fun Home(p: HomePage, nav: Nav) {
     var again by remember { mutableIntStateOf(0) }; val c = LocalContext.current
     // Each part first shows what was kept of the page, then asks on its own, so that one neither waits for another nor fails with it
-    LaunchedEffect(Server.changes, again) { p.restore("home", p::fill); if (p.seen == Server.changes && p.shelves != null && again == 0) return@LaunchedEffect; p.problem = null; val t = Kept.ticket(); p.load { p.rowsAndTop(t, again > 0) } }
-    LaunchedEffect(Server.changes, again) { p.restore("home", p::fill); if (p.becauseSeen != Server.changes || again != 0) p.likeWatched(Kept.ticket(), again > 0) }
+    // [retry] fetches again what could not be fetched, without drawing another chance order
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Server.changes, again, retry) { p.restore("home", p::fill); if (p.seen == Server.changes && p.shelves != null && again == 0) return@LaunchedEffect; p.problem = null; val t = Kept.ticket(); p.refresh({ p.shelves != null }) { p.rowsAndTop(t, again > 0) } }
+    LaunchedEffect(Server.changes, again, retry) { p.restore("home", p::fill); if (p.becauseSeen != Server.changes || again != 0) p.likeWatched(Kept.ticket(), again > 0) }
     // Who the server is may only be known after a moment
     val asked = proposes(Match.server)
-    LaunchedEffect(Server.changes, again, asked) { p.restore("home", p::fill); if (asked && (p.proposedSeen != Server.changes || again != 0)) p.proposals(Kept.ticket()) }
-    LaunchedEffect(p.spotlight, Server.changes) { p.restore("home", p::fill); p.episodesToStart(Kept.ticket()) }
+    LaunchedEffect(Server.changes, again, retry, asked) { p.restore("home", p::fill); if (asked && (p.proposedSeen != Server.changes || again != 0)) p.proposals(Kept.ticket()) }
+    LaunchedEffect(p.spotlight, Server.changes, retry) { p.restore("home", p::fill); p.episodesToStart(Kept.ticket()) }
     val main = p.shelves; val shelves = main?.let { home(it, p.because, p.proposed, known = !asked || p.proposedKnown) }
     if (shelves == null) { val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits(); return }
+    val line = notice(p.stale, true)
+    // Above the suggestions: under them it would be low on a tall screen, and on a phone on its side close to the edge
+    UnderNotice(line, { p.seen = -1; retry++ }) {
     LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 28.dp)) {
         item { if (p.spotlight.isNotEmpty()) OnArt { Spotlight(p, nav) } else Column(Modifier.statusBarsPadding().padding(start = Ui.side, end = FACE)) { Title("Home") } }
         if (p.views.isNotEmpty()) item { LazyRow(Modifier.padding(top = 18.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(p.views, { it.id }) { v -> Chip(v.name, false) { nav.open(v) } } } }
         items(shelves, { it.name + it.view?.id + it.of }) { s -> Column { ShelfRow(s, nav) } }
         if (shelves.isEmpty()) item { Text(if (Server.admin) "Nothing here yet. Add folders with films in the server's settings." else if (p.views.isEmpty()) "No folders are shared with you yet. Ask the administrator of this server." else "Nothing here yet.", Modifier.padding(Ui.side), color = Ui.muted) }
-        p.problem?.let { item { Text(it, Modifier.padding(Ui.side).tap { again++ }, color = Ui.negative) } }
     }
-    val moved by remember { derivedStateOf { p.list.firstVisibleItemIndex > 0 || p.list.firstVisibleItemScrollOffset > 80 } }; TopShade(moved); LaunchedEffect(moved, p.spotlight.isEmpty()) { p.art = !moved && p.spotlight.isNotEmpty() }
+    val moved by remember { derivedStateOf { p.list.firstVisibleItemIndex > 0 || p.list.firstVisibleItemScrollOffset > 80 } }; if (line == null) TopShade(moved); LaunchedEffect(moved, p.spotlight.isEmpty(), line == null) { p.art = line == null && !moved && p.spotlight.isNotEmpty() }
+    }
 }
 @Composable
 private fun Spotlight(p: HomePage, nav: Nav) {
@@ -233,11 +240,14 @@ fun Library(p: LibraryPage, nav: Nav) {
     val ask = "/Items?userId=${Server.userId}&$which&fields=PrimaryImageAspectRatio"
     var busy by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
     val key = "library|$which"
-    suspend fun part(fresh: Boolean) { if (busy) return; busy = true; try { p.load {
+    suspend fun part(fresh: Boolean) { if (busy) return; busy = true; try {
+        val fetch: suspend () -> Unit = {
         // As many as were there, so that one keeps the place after marking
         val many = if (fresh && p.asked.startsWith(ask)) maxOf(90, p.all.size) else 90; val t = Kept.ticket()
         val o = still(key, { if (p.held) { p.all = emptyList(); p.total = -1 } }) { Server.get("$ask&startIndex=${if (fresh) 0 else p.all.size}&limit=$many") }; val got = items(o.optJSONArray("Items")); p.all = if (fresh) got else (p.all + got).distinctBy { it.id }; p.total = if (got.isEmpty() && !fresh) p.all.size else o.optInt("TotalRecordCount") ; p.asked = ask + Server.changes
-        if (fresh) keepLibrary(t, key, got.take(90), p.total) } } finally { busy = false } }
+        if (fresh) keepLibrary(t, key, got.take(90), p.total) }
+        // A further part that does not come is told below the last poster
+        if (fresh) p.refresh({ p.total >= 0 }, fetch) else p.load(fetch) } finally { busy = false } }
     LaunchedEffect(ask, Server.changes, again) { p.restore(key) { p.fill(it, ask) }; if (p.asked != ask + Server.changes) { val other = !p.asked.startsWith(ask); busy = false; part(true); if (other) p.grid.scrollToItem(0) } }
     val near by remember { derivedStateOf { (p.grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > p.all.size - 30 } }
     // Not while the page shows what was kept: the next part would be added to what may have changed
@@ -248,8 +258,9 @@ fun Library(p: LibraryPage, nav: Nav) {
         if (p.selection.on) SelectionBar(p.selection) { run.launch { p.load { p.selection.all(Server.list(ask)) } } }
         else Bar(p.name, nav) { if (p.total > 0) { Text("${p.total}", color = Ui.faint); More(p.name, listOf(Option("Select", Icons.selectAll) { p.selection.begin() }), false) } }
         if (!p.selection.on && view != null) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sorts) { n, s -> Chip(s.first, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
+        NoticeLine(notice(p.stale, p.total >= 0), { again++ })
         val e = p.problem
-        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { if (p.held) again++ else run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } else if (e != null) Text(e, Modifier.tap { again++; p.asked = ask + KEPT }, color = Ui.negative) }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> p.Waits() }
+        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection) { if (p.all.size < p.total && p.stale == null) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else "This library is empty.", color = Ui.muted) }; else -> p.Waits() }
     }
 }
 @Composable
@@ -277,7 +288,7 @@ fun Search(p: SearchPage, nav: Nav) {
 @Composable
 fun Details(p: DetailsPage, nav: Nav) {
     val c = LocalContext.current; val run = rememberCoroutineScope(); var again by remember { mutableIntStateOf(0) }; var retry by remember { mutableIntStateOf(0) }; val u = "userId=${Server.userId}"
-    LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val t = Kept.ticket(); p.load {
+    LaunchedEffect(Server.changes, again) { p.restore(p.kept, p::fill); if (p.full && p.seen == Server.changes) return@LaunchedEffect; val t = Kept.ticket(); p.refresh({ p.item != null }) {
         val i = p.unmarked { item(still(p.kept, { if (p.old) p.item = null }) { Server.get("/Items/${p.id}?$u") }) }; p.item = i; p.full = true; p.seen = Server.changes
         if (i.type == "Series") p.next = Server.list("/Shows/NextUp?$u&seriesId=${i.id}&limit=1&enableResumable=true").firstOrNull()
         if (p.similar.isEmpty() || p.old) { p.similar = Server.list("/Items/${p.id}/Similar?$u&limit=12"); p.old = false }
@@ -285,7 +296,7 @@ fun Details(p: DetailsPage, nav: Nav) {
     }; p.unloaded = p.problem }
     // The episodes of the series, for its list and for the arrows on the page of an episode
     val series0 = p.item?.let { if (it.type == "Series") it.id else it.seriesId.ifEmpty { null } }
-    LaunchedEffect(series0, Server.changes, retry) { p.restore(p.kept, p::fill); val s = series0 ?: return@LaunchedEffect; val t = Kept.ticket(); p.episodes {
+    LaunchedEffect(series0, Server.changes, retry) { p.restore(p.kept, p::fill); val s = series0 ?: return@LaunchedEffect; val t = Kept.ticket(); p.episodesAgain {
         // The seasons come first: without them a series of many would pass for a series of one
         if (p.item?.type == "Series") p.seasons = seasonsInOrder(Server.list("/Shows/$s/Seasons?$u&fields=Overview"))
         p.unmarked { allEpisodes(s) }.also { p.listed = t?.changes ?: -1 } }; p.unloaded = p.problem; p.keep(t) }
@@ -333,6 +344,8 @@ fun Details(p: DetailsPage, nav: Nav) {
             if (i.seasonId.isNotEmpty()) Way("Go to the season", i.seasonName.ifEmpty { if (i.season == 0) "Specials" else "Season ${i.season}" }) { nav.open(SeasonPage(i.seriesId, i.seasonId, null)) }
         }
     }
+    val line = notice(p.stale ?: p.staleList, true)
+    UnderNotice(line, ::reload) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 32.dp)) {
             if (f.narrow) item { OnArt { Box(Modifier.fillMaxWidth().height(high)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); Spacer(Modifier.height(10.dp)); Facts(i) }
@@ -356,7 +369,7 @@ fun Details(p: DetailsPage, nav: Nav) {
                 if (i.genres.isNotEmpty()) Text(i.genres.joinToString(", "), Modifier.padding(top = 12.dp), 14.sp, color = Ui.faint)
             } }
             if (series) {
-                if (all == null) item { val lost = p.lost; if (lost != null) Problem(lost) { reload() } else Box(Modifier.fillMaxWidth().padding(30.dp), Alignment.Center) { Waiting() } }
+                if (all == null) item { val lost = p.lost; if (lost != null) { if (line == null) Problem(lost) { reload() } } else Box(Modifier.fillMaxWidth().padding(30.dp), Alignment.Center) { Waiting() } }
                 // One season needs no list of seasons
                 else if (p.seasons.size > 1) { item { Spacer(Modifier.height(18.dp)) }; items(p.seasons, { it.id }) { x -> SeasonRow(x, of(all, x)) { nav.open(SeasonPage(i.id, x.id, x).also { to -> to.seasons = p.seasons; to.episodes = all; to.show = i; to.next = p.next }) } } }
                 else if (all.isNotEmpty()) { item { Text("${all.count { it.played }} of ${all.size} watched", Modifier.padding(start = Ui.side, end = Ui.side, top = 22.dp, bottom = 4.dp), 14.sp, color = Ui.muted) }
@@ -367,8 +380,9 @@ fun Details(p: DetailsPage, nav: Nav) {
             if (p.similar.isNotEmpty()) item { Column { ShelfRow(Shelf("More like this", p.similar, false), nav) } }
         }
         val moved by remember { derivedStateOf { p.list.firstVisibleItemIndex > 0 || p.list.firstVisibleItemScrollOffset > 80 } }; val selecting = p.selection.on
-        TopShade(moved); LaunchedEffect(moved, selecting) { p.art = !moved && !selecting }
+        if (line == null) TopShade(moved); LaunchedEffect(moved, selecting, line == null) { p.art = line == null && !moved && !selecting }
         BackHandler(selecting) { p.selection.end() }
         if (selecting) SelectionBar(p.selection) { p.selection.all(all.orEmpty()) } else OnArt { Box(Modifier.statusBarsPadding().padding(6.dp)) { IconButton(Icons.back, "Back", ground = if (moved) Ui.raised else Color(0x99101215), place = 44.dp) { nav.back() } } }
+    }
     }
 }
