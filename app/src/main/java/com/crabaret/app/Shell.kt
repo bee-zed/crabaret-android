@@ -203,7 +203,7 @@ fun Rows(modifier: Modifier = Modifier, content: @Composable () -> Unit) { val l
 
 class LibrariesPage : Page() { var all by mutableStateOf<List<Item>?>(null); var asked = 0L; var library = -1
     /** For a library without a picture: the scenery of one of its titles */
-    val scenes = mutableStateMapOf<String, String>() }
+    val scenes = mutableStateMapOf<String, Art>() }
 @Composable
 fun Libraries(p: LibrariesPage, nav: Nav) { var again by remember { mutableIntStateOf(0) }
     LaunchedEffect(Server.changes, again) { if (p.seen == Server.changes && p.all != null && again == 0) return@LaunchedEffect

@@ -242,7 +242,7 @@ class Film private constructor(private val c: Context) : Player.Listener {
     private fun free() { if (converted) { val t = ticket; val before = last; last = always.insist { release(t); before?.join() } }; converted = false }
     /** For the lock screen and the notification */
     private fun about(): MediaMetadata { val i = item ?: return MediaMetadata.EMPTY; val b = MediaMetadata.Builder().setTitle(i.name)
-        if (i.isEpisode) b.setArtist("${i.seriesName}, ${i.number}"); (i.wide ?: i.poster)?.let { b.setArtworkUri(Uri.parse("${Server.address}$it&maxWidth=640")) }; return b.build() }
+        if (i.isEpisode) b.setArtist("${i.seriesName}, ${i.number}"); (i.wide ?: i.poster)?.let { b.setArtworkUri(Uri.parse("${Server.address}${it.path}&maxWidth=640")) }; return b.build() }
     /** The film goes on without the tracks that cannot be played. False: it is not about them. */
     private fun without(): Boolean { val back = retreat ?: return false; retreat = null; back(); lost = -1; tried = false; broken = false; unsaid = false
         waiting?.cancel(); val at = place; opening = null; scope.launch { open(at) }; return true }

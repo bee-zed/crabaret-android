@@ -73,8 +73,14 @@ object Pictures {
     }
 }
 
+/** A picture that is not an item's: there is nothing to show before it */
 @Composable
-fun Picture(path: String?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, align: Alignment = Alignment.Center, words: String? = null, none: @Composable () -> Unit = {}) {
+fun Picture(path: String?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, align: Alignment = Alignment.Center, words: String? = null, none: @Composable () -> Unit = {}) =
+    Picture(path?.let { Art(it) }, modifier, scale, align, words, none)
+
+@Composable
+fun Picture(art: Art?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, align: Alignment = Alignment.Center, words: String? = null, none: @Composable () -> Unit = {}) {
+    val path = art?.path
     var width by remember { mutableIntStateOf(0) }
     var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(path) { mutableStateOf(path == null) }

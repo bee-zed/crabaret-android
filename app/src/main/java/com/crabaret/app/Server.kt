@@ -228,10 +228,12 @@ fun CoroutineScope.insist(work: suspend () -> Unit) = launch { for (n in 1..4) {
 fun code(s: String): String = URLEncoder.encode(s, "UTF-8")
 
 data class Person(val name: String, val role: String)
+/** A picture to ask the server for. [blur] is its BlurHash, if the server sends one, and [shape] its width by height: both are for what is shown until the picture is there. */
+data class Art(val path: String, val blur: String? = null, val shape: Float = 16f / 9)
 data class Item(
     val id: String, val name: String, val type: String, val year: Int, val rating: Double, val official: String, val ticks: Long, val overview: String, val tagline: String, val genres: List<String>,
     val seriesId: String, val seriesName: String, val seasonId: String, val index: Int, val season: Int, val collection: String, val people: List<Person>,
-    val primary: String?, val backdrop: String?, val logo: String?, val thumb: String?, val seriesPoster: String?,
+    val primary: Art?, val backdrop: Art?, val logo: Art?, val thumb: Art?, val seriesPoster: Art?,
     val position: Long, val percent: Float, val played: Boolean, val favorite: Boolean, val unplayed: Int, val height: Int, val shape: Float, val seasonName: String = "",
 ) {
     val isEpisode get() = type == "Episode"
@@ -248,16 +250,22 @@ fun items(a: JSONArray?): List<Item> = a.all().map(::item)
 fun shape(o: JSONObject): Float { val w = o.optInt("Width"); val h = o.optInt("Height"); return if (w <= 0 || h <= 0) 0f else if (abs(o.optInt("Rotation")) % 180 == 90) h.toFloat() / w else w.toFloat() / h }
 fun item(o: JSONObject): Item {
     val id = o.getString("Id"); val tags = o.optJSONObject("ImageTags") ?: JSONObject(); val u = o.optJSONObject("UserData") ?: JSONObject()
-    fun picture(of: String, kind: String, tag: String) = if (of.isEmpty() || tag.isEmpty()) null else "/Items/$of/Images/$kind?tag=${code(tag)}"
+    // The BlurHashes are told by kind and tag, also those of the series' and the parent's pictures. A logo gets none: a BlurHash has no
+    // see-through parts, and would paint a box where only the lettering belongs.
+    val blurs = o.optJSONObject("ImageBlurHashes")
+    fun picture(of: String, kind: String, tag: String, shape: Float = 16f / 9) = if (of.isEmpty() || tag.isEmpty()) null else Art("/Items/$of/Images/$kind?tag=${code(tag)}", if (kind == "Logo") null else blurs?.optJSONObject(kind)?.text(tag)?.ifEmpty { null }, shape)
+    val type = o.text("Type"); val ratio = o.optDouble("PrimaryImageAspectRatio", 0.0).toFloat()
+    // An item's own main picture is a poster, but a frame for an episode and a wide one for a library
+    val main = if (ratio > 0) ratio else if (type == "Episode" || type == "CollectionFolder" || type == "UserView") 16f / 9 else 2f / 3
     val own = o.optJSONArray("BackdropImageTags")?.optString(0) ?: ""; val parent = o.optJSONArray("ParentBackdropImageTags")?.optString(0) ?: ""
     val series = o.text("SeriesId")
     val video = o.optJSONArray("MediaStreams").all().firstOrNull { it.optString("Type") == "Video" }
     return Item(
-        id, o.text("Name"), o.text("Type"), o.optInt("ProductionYear"), o.optDouble("CommunityRating", 0.0), o.text("OfficialRating"), o.optLong("RunTimeTicks"), o.text("Overview"), o.optJSONArray("Taglines")?.optString(0) ?: "",
+        id, o.text("Name"), type, o.optInt("ProductionYear"), o.optDouble("CommunityRating", 0.0), o.text("OfficialRating"), o.optLong("RunTimeTicks"), o.text("Overview"), o.optJSONArray("Taglines")?.optString(0) ?: "",
         o.optJSONArray("Genres")?.let { g -> (0 until g.length()).map { g.getString(it) } } ?: emptyList(), series, o.text("SeriesName"), o.text("SeasonId"), o.optInt("IndexNumber", -1), o.optInt("ParentIndexNumber", -1), o.text("CollectionType"),
         o.optJSONArray("People").all().map { Person(it.text("Name"), it.text("Role").ifEmpty { it.text("Type") }) }.distinctBy { it.name },
-        picture(id, "Primary", tags.text("Primary")), picture(id, "Backdrop", own) ?: picture(o.text("ParentBackdropItemId"), "Backdrop", parent), picture(id, "Logo", tags.text("Logo")) ?: picture(o.text("ParentLogoItemId"), "Logo", o.text("ParentLogoImageTag")),
-        picture(id, "Thumb", tags.text("Thumb")) ?: picture(o.text("ParentThumbItemId"), "Thumb", o.text("ParentThumbImageTag")), picture(series, "Primary", o.text("SeriesPrimaryImageTag")),
+        picture(id, "Primary", tags.text("Primary"), main), picture(id, "Backdrop", own) ?: picture(o.text("ParentBackdropItemId"), "Backdrop", parent), picture(id, "Logo", tags.text("Logo")) ?: picture(o.text("ParentLogoItemId"), "Logo", o.text("ParentLogoImageTag")),
+        picture(id, "Thumb", tags.text("Thumb")) ?: picture(o.text("ParentThumbItemId"), "Thumb", o.text("ParentThumbImageTag")), picture(series, "Primary", o.text("SeriesPrimaryImageTag"), 2f / 3),
         u.optLong("PlaybackPositionTicks"), u.optDouble("PlayedPercentage", 0.0).toFloat(), u.optBoolean("Played"), u.optBoolean("IsFavorite"), u.optInt("UnplayedItemCount"), video?.optInt("Height") ?: 0, shape(video ?: o), o.text("SeasonName"),
     )
 }
