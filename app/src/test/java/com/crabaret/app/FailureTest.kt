@@ -19,6 +19,12 @@ class FailureTest {
         assertEquals(DAMAGED, told(P.ERROR_CODE_IO_UNSPECIFIED, IOException(EOFException())))
         assertEquals(DAMAGED, told(P.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE, DataSourceException(P.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)))
     }
+    @Test fun `a place past the end of the file, as the server refuses it`() {
+        // The player's shape for HTTP 416: a refusal with the reason under it
+        val refused = DataSourceException(DataSourceException(P.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE), P.ERROR_CODE_IO_BAD_HTTP_STATUS)
+        assertEquals(DAMAGED, told(P.ERROR_CODE_IO_BAD_HTTP_STATUS, refused))
+        assertEquals("The server could not send this film.", told(P.ERROR_CODE_IO_BAD_HTTP_STATUS, DataSourceException(P.ERROR_CODE_IO_BAD_HTTP_STATUS)))
+    }
     @Test fun `what cannot be read in the file is damage`() {
         assertEquals(DAMAGED, told(P.ERROR_CODE_PARSING_CONTAINER_MALFORMED, ParserException.createForMalformedContainer("x", null)))
         assertEquals(DAMAGED, told(P.ERROR_CODE_PARSING_MANIFEST_MALFORMED, ParserException.createForMalformedManifest("x", null)))
