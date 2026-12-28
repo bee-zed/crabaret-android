@@ -41,7 +41,7 @@ suspend fun HomePage.rowsAndTop(t: Ticket?, again: Boolean) = coroutineScope {
     spotlight = if (spotlight.isEmpty() || library != Server.library) suggestions() else same(spotlight)
     val liked = async { Server.list("/Items?${me()}&recursive=true&filters=IsFavorite&includeItemTypes=Movie,Series&sortBy=SortName&limit=20&$FIELDS") }
     val new = drawn == 0L || SystemClock.elapsedRealtime() - drawn > AGAIN || again || library != Server.library || pool.keys != v.map { it.id }.toSet()
-    if (new) { val (a, b) = draw(v); pool = a; genres = b; drawn = SystemClock.elapsedRealtime(); library = Server.library; ahead = null }
+    if (new) { val (a, b) = draw(v); pool = a; genres = b; drawn = SystemClock.elapsedRealtime(); library = Server.library; ahead = null; poolAt = t?.changes ?: -1 }
     this@rowsAndTop.views = v
     val p = HomeParts(v, resume.await(), next.await(), liked.await(), latest.associate { (w, l) -> w.id to l.await() }, pool, genres)
     parts = p; shelves = mainShelves(p); seen = Server.changes
@@ -78,17 +78,21 @@ suspend fun HomePage.episodesToStart(t: Ticket?) {
         try { starts = starts + (s.id to startEpisode(s.id)) }
         // What was known stays. Else the button leads to the series.
         catch (_: IOException) { if (s.id !in starts) starts = starts + (s.id to null) } catch (_: JSONException) { if (s.id !in starts) starts = starts + (s.id to null) } }
-    keep(t)
+    startsAt = t?.changes ?: -1; keep(t)
 }
+
+/** Which chance order may be kept at [now]: the one drawn for the next opening, else the one on the screen. Null: both are from before something
+ *  was watched or marked, and would be shown with what was so then. */
+fun <T> toKeep(shown: T, shownAt: Int, ahead: T?, aheadAt: Int, now: Int): T? = when { ahead != null && aheadAt == now -> ahead; shownAt == now -> shown; else -> null }
 
 /** Only when the whole page is as of now: a row asked for before something changed is not kept */
 fun HomePage.keep(t: Ticket?) {
     val p = parts ?: return
     if (t == null || seen != t.changes || becauseSeen != t.changes || proposes(Match.server) && proposedSeen != t.changes) return
-    val a = ahead?.takeIf { it.changes == t.changes }
-    val top = a?.spotlight ?: spotlight; val from = a?.starts ?: starts.toMap(); val like = because; val more = proposed; val known = proposedKnown
+    val a = toKeep(Ahead(spotlight, pool, genres, if (startsAt == t.changes) starts.toMap() else emptyMap(), poolAt), poolAt, ahead, ahead?.changes ?: -1, t.changes) ?: return
+    val top = a.spotlight; val from = a.starts; val like = because; val more = proposed; val known = proposedKnown
     Kept.put(t, "home") {
-        JSONObject().put("parts", write(if (a == null) p else p.copy(pool = a.pool, genres = a.genres))).add("spotlight", top).putShelves("because", like).putShelves("proposed", more).put("known", known)
+        JSONObject().put("parts", write(p.copy(pool = a.pool, genres = a.genres))).add("spotlight", top).putShelves("because", like).putShelves("proposed", more).put("known", known)
             .put("starts", list(from.toList()) { JSONObject().put("id", it.first).add("episode", it.second) })
     }
 }
@@ -97,6 +101,8 @@ fun HomePage.fill(o: JSONObject) {
     val from = o.each("starts") { it.getString("id") to it.item("episode") }.toMap()
     if (shelves != null) return
     parts = p; views = p.views; pool = p.pool; genres = p.genres; shelves = mainShelves(p); spotlight = top; because = like; proposed = more; proposedKnown = known; starts = from
+    // What is kept is dropped with each change, so it is as of now
+    poolAt = Server.changes; startsAt = Server.changes
     // As if drawn just now: the answer of the server does not change the order under the finger
     drawn = SystemClock.elapsedRealtime(); library = Server.library
 }

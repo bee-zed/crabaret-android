@@ -31,4 +31,10 @@ class SnapshotTest {
         // What is new is not shown a second time
         assertEquals(listOf("m"), mainShelves(p)[3].items.map { it.id })
     }
+    @Test fun `a chance order from before a mark is not kept`() {
+        assertEquals("next", toKeep("shown", 2, "next", 2, now = 2))
+        assertEquals("shown", toKeep("shown", 2, "next", 1, now = 2))
+        assertEquals("shown", toKeep("shown", 2, null, -1, now = 2))
+        assertEquals(null, toKeep("shown", 1, "next", 1, now = 2))
+    }
 }
