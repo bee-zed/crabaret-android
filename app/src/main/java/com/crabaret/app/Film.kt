@@ -141,7 +141,8 @@ class Film private constructor(private val c: Context) : Player.Listener {
     private var seen = true; private var onward = false; private var still = 0L
     // A film that is converted while it is watched needs some seconds before its first piece is there
     private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(10_000).setReadTimeoutMs(30_000).setDefaultRequestProperties(mapOf("Authorization" to Server.header()))
-    val player: ExoPlayer = ExoPlayer.Builder(c).setMediaSourceFactory(DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6)))
+    private val data = FilmData(http)
+    val player: ExoPlayer = ExoPlayer.Builder(c).setMediaSourceFactory(DefaultMediaSourceFactory(data).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6)))
         .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 60_000, 1000, 2000).build()).setWakeMode(C.WAKE_MODE_NETWORK)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true).setHandleAudioBecomingNoisy(true).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
     private val keys = Keys(player)
@@ -213,7 +214,8 @@ class Film private constructor(private val c: Context) : Player.Listener {
              if (sound < 0) sound = s.optInt("DefaultAudioStreamIndex", -1)
             ticket = o.optString("PlaySessionId"); val pieces = s.optString("TranscodingUrl"); converted = pieces.isNotEmpty(); live = converted && !Regex("/Videos/[^/?]+/pack/.*").matches(pieces)
             val m = MediaItem.Builder().setMediaMetadata(about())
-            if (converted) m.setUri(Server.address + pieces).setMimeType(MimeTypes.APPLICATION_M3U8) else m.setUri("${Server.address}/Videos/$id/stream?static=true&mediaSourceId=${s.optString("Id")}&playSessionId=$ticket")
+            val file = "${Server.address}/Videos/$id/stream?static=true&mediaSourceId=${s.optString("Id")}&playSessionId=$ticket"; data.film(file.takeUnless { converted })
+            if (converted) m.setUri(Server.address + pieces).setMimeType(MimeTypes.APPLICATION_M3U8) else m.setUri(file)
             val pictures = streams.filter { it.optString("Type") == "Subtitle" && it.optString("DeliveryMethod") == "Embed" }; drawn = pictures.indexOfFirst { it.optInt("Index") == word }
             if (word >= 0 && words.none { it.index == word }) { lost = word; word = -1; note = "These subtitles are pictures inside the film. They cannot be shown when the server converts it." }
             val sub = if (drawn >= 0) "" else streams.firstOrNull { it.optInt("Index") == word && it.optString("Type") == "Subtitle" }?.optString("DeliveryUrl").orEmpty()
