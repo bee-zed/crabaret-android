@@ -108,7 +108,9 @@ sealed class Watching(start: Item?) : Page() { var item by mutableStateOf(start)
     var said by mutableStateOf(""); val marking = mutableStateListOf<String>(); val selection = Selection() }
 class DetailsPage(val id: String, start: Item?) : Watching(start) { var similar by mutableStateOf<List<Item>>(emptyList())
     /** Why the episodes did not come */
-    var lost by mutableStateOf<String?>(null) }
+    var lost by mutableStateOf<String?>(null)
+    /** What went wrong while the page was fetched: that can be asked for again, unlike a mark the server refused */
+    var unloaded by mutableStateOf<String?>(null) }
 class SeasonPage(val series: String, val id: String, start: Item?) : Watching(start) { var show by mutableStateOf<Item?>(null) }
 /** A row of pictures with its name. The name leads to all of it where there is a library ([view]), or a query for a list ([more]). */
 data class Shelf(val name: String, val items: List<Item>, val wide: Boolean, val view: Item? = null, val of: String? = null, val more: String? = null)
