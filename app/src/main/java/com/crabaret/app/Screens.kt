@@ -167,11 +167,18 @@ fun Home(p: HomePage, nav: Nav) {
             p.becauseSeen = now
         } catch (_: java.io.IOException) {} catch (_: org.json.JSONException) {}
     }
+    // The rows the server proposes. On their own too, and without a word when they do not come. Who the server is may only be known after a moment.
+    val asked = proposes(Match.server)
+    LaunchedEffect(Server.changes, again, asked) { val now = Server.changes; if (!asked || p.proposedSeen == now && again == 0) return@LaunchedEffect
+        try { p.proposed = rows(Server.text("/Crabaret/Home/Rows?userId=${Server.userId}&$FIELDS")); p.proposedSeen = now }
+        // A server that does not have them yet is not asked again until something changes
+        catch (e: ServerError) { if (e.code == 404) { p.proposed = emptyList(); p.proposedSeen = now } } catch (_: java.io.IOException) {}
+    }
     // The episode each series above would start with. On its own as well.
     LaunchedEffect(p.spotlight, Server.changes) { p.spotlight.filter { it.type == "Series" }.forEach { s ->
         val e = try { startEpisode(s.id) } catch (_: java.io.IOException) { null } catch (_: org.json.JSONException) { null }
         p.starts = p.starts + (s.id to e) } }
-    val main = p.shelves; val shelves = main?.let { it.filter { s -> s.of != GENRE } + p.because + it.filter { s -> s.of == GENRE } }
+    val main = p.shelves; val shelves = main?.let { it.filter { s -> s.of != GENRE } + p.because + it.filter { s -> s.of == GENRE } + unrepeated(p.proposed, p.because) }
     if (shelves == null) { val e = p.problem; if (e != null) Problem(e) { again++ } else Center(); return }
     LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 28.dp)) {
         item { if (p.spotlight.isNotEmpty()) OnArt { Spotlight(p, nav) } else Column(Modifier.statusBarsPadding().padding(start = Ui.side, end = FACE)) { Title("Home") } }

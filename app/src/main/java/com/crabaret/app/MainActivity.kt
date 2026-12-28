@@ -86,7 +86,9 @@ class HomePage : Page() { var library = 0;
     /** Titles in a chance order by library and by genre. Kept for a while, so that the rows do not jump about when one comes back to them. */
     var pool: Map<String, List<Item>> = emptyMap(); var genres: List<Pair<String, List<Item>>> = emptyList(); var drawn = 0L
     /** Titles like the ones watched last. They come after the rest of the page; [after] holds what was watched when they were chosen. */
-    var because by mutableStateOf<List<Shelf>>(emptyList()); var after: List<String>? = null; var chosen = 0L; var becauseSeen = -1 }
+    var because by mutableStateOf<List<Shelf>>(emptyList()); var after: List<String>? = null; var chosen = 0L; var becauseSeen = -1
+    /** The rows the server proposes. They stand below everything else. */
+    var proposed by mutableStateOf<List<Shelf>>(emptyList()); var proposedSeen = -1 }
 class SearchPage : Page() { var text by mutableStateOf(""); var found by mutableStateOf<List<Item>?>(null) }
 class FavouritesPage : Page() { var all by mutableStateOf<List<Item>?>(null) }
 class SettingsPage : Page() { /** What stands beside the list when nothing was chosen yet */
