@@ -219,6 +219,8 @@ private fun Spotlight(p: HomePage, nav: Nav) {
     // Only while Home is in front: elsewhere this is gone, and behind the player or another app it stops
     LaunchedEffect(all.size, moving, owner) { if (!moving) return@LaunchedEffect
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // A movement that was cut off, say by leaving Home, is not left half way
+            if (!pages.isScrollInProgress && pages.currentPageOffsetFraction != 0f) pages.scrollToPage(pages.currentPage)
             var last = withFrameMillis { it }
             while (all.size > 1 || !slides.full) {
                 val now = withFrameMillis { it }; val passed = now - last; last = now
@@ -228,7 +230,7 @@ private fun Spotlight(p: HomePage, nav: Nav) {
                 if (held) continue
                 slides.pass(passed)
                 // Apart, so that a finger that stops the movement does not stop the time with it
-                slides.next(all.size)?.let { n -> launch(start = CoroutineStart.UNDISPATCHED) { pages.animateScrollToPage(n) } }
+                slides.next(all.size)?.let { n -> scope.launch(start = CoroutineStart.UNDISPATCHED) { pages.animateScrollToPage(n) } }
             }
         }
     }
