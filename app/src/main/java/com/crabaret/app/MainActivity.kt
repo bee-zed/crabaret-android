@@ -170,9 +170,9 @@ fun Main() {
     val nav = remember { Nav() }; val f = LocalFrame.current; SideEffect { nav.pair = f.pair }
     // What was typed beside the list is still in sight when the window becomes narrow
     LaunchedEffect(f.pair) { val m = nav.menu; if (!f.pair && m != null && nav.page === m && m.first.typed.isNotEmpty()) nav.open(m.first) }
-    Bars(nav.page.art); LaunchedEffect(Unit) { try { Server.look() } catch (_: java.io.IOException) {} catch (_: org.json.JSONException) {} }
-    // An administrator may have shared other folders meanwhile
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current; LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { try { Server.compare() } catch (_: java.io.IOException) {} catch (_: org.json.JSONException) {} } }
+    Bars(nav.page.art)
+    // Each time the app comes back into sight: the name or picture may have been changed elsewhere, and an administrator may have shared other folders meanwhile
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current; LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { try { Server.look() } catch (_: java.io.IOException) {} catch (_: org.json.JSONException) {}; try { Server.compare() } catch (_: java.io.IOException) {} catch (_: org.json.JSONException) {} } }
     BackHandler(nav.deep || nav.tab != 0) { nav.back() }
     val places = rememberSaveableStateHolder()
     Shell(nav) { val menu = nav.menu.takeIf { f.pair && nav.setting }
