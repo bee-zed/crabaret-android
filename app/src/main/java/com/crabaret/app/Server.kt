@@ -233,7 +233,7 @@ object Server {
         forget()
         always.launchQuietly { val c = URL("$a/Sessions/Logout").openConnection() as HttpURLConnection; try { c.requestMethod = "POST"; c.connectTimeout = 5000; c.readTimeout = 5000; c.setRequestProperty("Authorization", h); if (t.isNotEmpty()) c.responseCode } finally { c.disconnect() } }
     }
-    private fun forget() { Film.now?.close(); Marked.close(); Kept.drop(owner()); token = ""; userId = ""; me = null; shared = null; Hub.forget(); save(); Web.clear() }
+    private fun forget() { Film.now?.close(); Marked.close(); Kept.drop(owner()); Pictures.drop(); token = ""; userId = ""; me = null; shared = null; Hub.forget(); save(); Web.clear() }
     fun leave() { if (token.isNotEmpty()) signOut(); address = ""; name = ""; userName = ""; save(); Web.clear(); Match.fresh() }
 }
 data class Welcome(val ready: Boolean, val setUp: Boolean, val signUp: Boolean)

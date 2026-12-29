@@ -64,6 +64,10 @@ object Pictures {
     /** How many bytes the pictures take */
     fun used(): Long = dir.listFiles().orEmpty().sumOf { it.length() }
     fun clear() { dir.listFiles().orEmpty().filterNot { it.name.endsWith(".part") }.forEach { it.delete() }; stamped.clear(); memory.evictAll(); bytes.set(0) }
+    /** Raised at each sign-out: a picture that was on its way then is not kept */
+    @Volatile private var turn = 0
+    /** Signed out: the pictures go too, so that the next person does not start with the last one's on the phone */
+    fun drop() { turn++; if (::dir.isInitialized) always.launch { clear() } }
     // Sizes go in steps, so that nearly equal places share a picture
     private fun step(w: Int) = when { w <= 200 -> 200; w <= 400 -> 400; w <= 720 -> 720; else -> 1280 }
     private fun key(path: String, w: Int) = "${if (away(path)) "" else Server.address}$path@${step(w)}"
@@ -76,10 +80,11 @@ object Pictures {
 
     suspend fun load(path: String, w: Int): Bitmap? = ready(path, w) ?: withContext(Dispatchers.IO) { few.withPermit {
         ready(path, w) ?: try {
-            val k = key(path, w); val f = file(k)
+            val k = key(path, w); val f = file(k); val t = turn
             if (!f.exists()) { fetch(if (away(path)) path else "${Server.address}$path${if ('?' in path) '&' else '?'}maxWidth=${step(w)}&quality=90", f, !away(path)); stamped[k] = System.currentTimeMillis(); if (bytes.addAndGet(f.length()) > limit) trim() }
             // From the memory it may be gone while the file stays: the file's own time counts
             else if (System.currentTimeMillis() - f.lastModified() > STAMP) { f.setLastModified(System.currentTimeMillis()); stamped[k] = System.currentTimeMillis() }
+            if (t != turn) { f.delete(); return@withPermit null }
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(f.path, o)
             var s = 1; while (o.outWidth / (s * 2) >= step(w)) s *= 2
