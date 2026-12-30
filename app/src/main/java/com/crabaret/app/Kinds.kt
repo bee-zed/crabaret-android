@@ -23,6 +23,9 @@ fun kinds(view: Item) = when (view.collection) { "movies" -> "Movie"; "tvshows" 
 /** The newest title whose picture can stand for a library that has none. Home and music videos have no scenery; their own pictures are wide. */
 fun scene(view: Item) = "parentId=${view.id}&recursive=true&includeItemTypes=${if (view.ofVideos) kinds(view) else "Movie,Series,Video"}&imageTypes=${if (view.ofVideos) "Primary" else "Backdrop"}&sortBy=DateCreated&sortOrder=Descending&limit=1"
 
+/** The new titles of a library. A Jellyfin server would add the photos of a home videos library. */
+fun latest(view: Item) = "parentId=${view.id}&limit=16" + if (view.ofVideos) "&includeItemTypes=${kinds(view)}" else ""
+
 /** An order of a list: by what, and which way round */
 class Sort(val name: String, val by: String, val order: String)
 val sorts = listOf(Sort("Name", "SortName", "Ascending"), Sort("Newest first", "DateCreated,SortName", "Descending"), Sort("Year", "PremiereDate,ProductionYear,SortName", "Descending"), Sort("Rating", "CommunityRating,SortName", "Descending"))

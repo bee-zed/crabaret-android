@@ -37,7 +37,7 @@ suspend fun HomePage.rowsAndTop(t: Ticket?, again: Boolean) = coroutineScope {
     val views = async { Server.list("/UserViews?${me()}") }; val who = Server.token
     val resume = async { Server.list("/UserItems/Resume?${me()}&limit=12&mediaTypes=Video&$FIELDS") }; val next = async { Server.list("/Shows/NextUp?${me()}&limit=12&enableResumable=false&$FIELDS") }
     val all = views.await(); if (who == Server.token) Server.shared = all.map { it.id }; Kept.folders(t, all.map { it.id }); val v = libraries(all)
-    val latest = v.map { it to async { Server.list("/Items/Latest?${me()}&parentId=${it.id}&limit=16&$FIELDS") } }
+    val latest = v.map { it to async { Server.list("/Items/Latest?${me()}&${latest(it)}&$FIELDS") } }
     spotlight = if (spotlight.isEmpty() || library != Server.library) suggestions() else same(spotlight)
     val liked = async { Server.list("/Items?${me()}&recursive=true&filters=IsFavorite&includeItemTypes=Movie,Series&sortBy=SortName&limit=20&$FIELDS") }
     val new = drawn == 0L || SystemClock.elapsedRealtime() - drawn > AGAIN || again || library != Server.library || pool.keys != v.map { it.id }.toSet()

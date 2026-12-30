@@ -19,7 +19,7 @@ data class HomeParts(
 fun mainShelves(p: HomeParts): List<Shelf> {
     // The row of new titles leaves out what was watched, so the rest of each library follows it
     val byLibrary = p.views.flatMap { w -> val new = p.latest[w.id].orEmpty(); val ids = new.map { it.id }.toSet()
-        listOf(Shelf("New in ${w.name}", new, false, w), Shelf("More from ${w.name}", p.pool[w.id].orEmpty().filter { it.id !in ids }.take(20), false, w)) }
+        listOf(Shelf("New in ${w.name}", new, w.ofVideos, w), Shelf("More from ${w.name}", p.pool[w.id].orEmpty().filter { it.id !in ids }.take(20), w.ofVideos, w)) }
     return (listOf(Shelf("Continue watching", p.resume, true), Shelf("Next up", p.next, true), Shelf("My favourites", p.liked, false, of = LIKED)) + byLibrary +
         p.genres.map { (name, l) -> Shelf(name, l, false, of = GENRE) }).filter { it.items.isNotEmpty() }
 }

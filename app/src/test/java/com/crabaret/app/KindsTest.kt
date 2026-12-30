@@ -21,6 +21,13 @@ class KindsTest {
     @Test fun `each kind of library asks for its own titles`() {
         assertEquals(listOf("Movie", "Series", "Video", "MusicVideo", "Movie,Series,Video"), listOf("movies", "tvshows", "homevideos", "musicvideos", "").map { kinds(view(it)) })
     }
+    @Test fun `the rows of home and music video libraries are wide, and ask for videos only`() {
+        assertEquals("parentId=x&limit=16&includeItemTypes=Video", latest(view("homevideos")))
+        assertEquals("parentId=x&limit=16", latest(view("movies")))
+        val one = listOf(item(JSONObject().put("Id", "t").put("Type", "Video")))
+        for ((kind, wide) in listOf("homevideos" to true, "musicvideos" to true, "movies" to false, "" to false))
+            assertEquals(kind, listOf(wide), mainShelves(HomeParts(listOf(view(kind)), emptyList(), emptyList(), emptyList(), mapOf("x" to one), emptyMap(), emptyList())).map { it.wide })
+    }
     @Test fun `films and series are listed all at once, as before`() {
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie&sortBy=SortName&sortOrder=Ascending", listing(view("movies"), 0, false))
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie,Series,Video&sortBy=DateCreated,SortName&sortOrder=Descending&filters=IsUnplayed", listing(view(""), 1, true))
