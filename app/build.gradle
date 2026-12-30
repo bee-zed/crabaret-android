@@ -13,6 +13,7 @@ if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
 def store = project.hasProperty('store')
 // -Ptest: a second app beside the real one, for trying things. Only this one can have another version (-PtestCode=9 -PtestName=0.9.0)
 // or another place for updates (-PtestUpdates=http://192.168.1.2:8000/latest.json), and look for servers at another port (-PtestDiscovery=7360).
+// -PtestPorts=8099 (more with commas) are the ports tried on this phone itself and for an address typed without one, instead of those of real servers.
 // It can be looked into with adb, so its code is not shrunk. With -PtestShrunk as well it is built exactly like the real app, to try what is published.
 def test = project.hasProperty('test')
 def unshrunk = test && !project.hasProperty('testShrunk')
@@ -23,7 +24,8 @@ android {
     compileSdk 36
     defaultConfig { applicationId 'com.crabaret.app'; minSdk 26; targetSdk 36; versionCode given('testCode', 16) as int; versionName given('testName', '0.6.0')
         if (test) { applicationIdSuffix '.test'; versionNameSuffix '-test' }
-        buildConfigField 'boolean', 'TEST', "$test"; buildConfigField 'int', 'DISCOVERY', "${given('testDiscovery', 7359)}"; buildConfigField 'String', 'UPDATES', "\"${given('testUpdates', '')}\"" }
+        buildConfigField 'boolean', 'TEST', "$test"; buildConfigField 'int', 'DISCOVERY', "${given('testDiscovery', 7359)}"; buildConfigField 'String', 'UPDATES', "\"${given('testUpdates', '')}\""
+        buildConfigField 'String', 'PORTS', "\"${given('testPorts', '16192,8096')}\"" }
     sourceSets { main.java.srcDirs += store ? 'src/store/java' : 'src/open/java'
         if (!store) { release.manifest.srcFile 'src/open/AndroidManifest.xml'; debug.manifest.srcFile 'src/open/AndroidManifest.xml' } }
     signingConfigs { if (key.storeFile) own { storeFile file(key.storeFile); storePassword key.storePassword; keyAlias key.keyAlias; keyPassword key.keyPassword } }

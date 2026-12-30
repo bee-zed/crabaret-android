@@ -102,7 +102,7 @@ ONLINE=1 ./build.sh     # the first time: downloads the libraries, about 30 MB
 | Option | What it does |
 | --- | --- |
 | `-Pstore` | For the Play Store: without the update code and without the permission to install apps |
-| `-Ptest` | A second app, "com.crabaret.app.test", that lives beside the real one. `-PtestCode`, `-PtestName`, `-PtestUpdates` (address of a `latest.json`) and `-PtestDiscovery` (UDP port) change it for tests. Never share this one: it accepts updates from the test address and can be looked into |
+| `-Ptest` | A second app, "com.crabaret.app.test", that lives beside the real one. `-PtestCode`, `-PtestName`, `-PtestUpdates` (address of a `latest.json`), `-PtestDiscovery` (UDP port) and `-PtestPorts` (the ports of servers looked for on the phone itself, instead of 16192 and 8096) change it for tests. Never share this one: it accepts updates from the test address and can be looked into |
 
 The list of parts is made from the libraries that are really in the app. The build stops when one is missing from `app/parts.json`, or is listed there and no longer used.
 

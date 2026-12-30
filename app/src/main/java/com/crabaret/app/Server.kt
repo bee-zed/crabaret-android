@@ -82,6 +82,9 @@ object Device {
 }
 data class Found(val address: String, val name: String, val id: String)
 
+/** The ports in a list with commas. What is no port is left out. */
+fun ports(list: String) = list.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { p -> p in 1..65535 } }
+
 /** The one server this app is signed in to. It speaks the Jellyfin API. */
 object Server {
     private lateinit var prefs: SharedPreferences
@@ -199,7 +202,8 @@ object Server {
         }
     } }
 
-    private val PORTS = listOf(16192, 8096)
+    /** Where a server is looked for on this phone, and at an address typed without a port: Crabaret's own and Jellyfin's. A test app can be built with others. */
+    private val PORTS = ports(BuildConfig.PORTS)
     /** An address typed by a person: the start and the port may be missing */
     suspend fun find(typed: String): Found? = withContext(Dispatchers.IO) {
         val t = typed.trim().trimEnd('/').removeSuffix("/web")
