@@ -18,6 +18,8 @@ class ShellTest {
     @Test fun `only the height makes a window low`() { assertTrue(Frame(891f, 411f).low); assertTrue(Frame(411f, 400f).low); assertFalse(Frame(411f, 891f).low); assertFalse(Frame(1280f, 591f).low) }
     @Test fun `the letter of somebody without a picture`() { assertEquals("A", initial(" anna")); assertEquals("É", initial("élan")); assertEquals("😀", initial("😀x")); assertEquals("?", initial("  ")) }
 
+    @Test fun `only a light theme needs a dark strip on the rail, and only beside a picture`() { assertTrue(darkStrip(art = true, dark = false)); assertFalse(darkStrip(art = true, dark = true)); assertFalse(darkStrip(art = false, dark = false)); assertFalse(darkStrip(art = false, dark = true)) }
+
     // ---- settings beside their list
     private fun Nav.where() = page.let { if (it is SettingPage) it.section.name else it::class.simpleName }
     @Test fun `in a narrow window the settings are pages on pages`() { val n = Nav()

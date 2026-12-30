@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -89,7 +90,7 @@ fun Shell(nav: Nav, page: @Composable () -> Unit) { val f = LocalFrame.current; 
     // On a screen of its own the ways through the app are not there
     val whole = nav.whole; val bar = f.narrow && !whole; val rail = !f.narrow && !whole
     Row(Modifier.fillMaxSize()) {
-        if (rail) Rail(nav, a, f.room == Room.WIDE)
+        if (rail) Rail(nav, a, f.room == Room.WIDE, darkStrip(nav.page.art, dark()))
         Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(if (rail) WindowInsetsSides.End else WindowInsetsSides.Horizontal))) {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars).then(if (bar) Modifier.consumeWindowInsets(PaddingValues(bottom = 60.dp)) else Modifier)) {
                 // Before the page, so that it is reached first; it stays where it is when the page moves
@@ -119,8 +120,11 @@ private fun Below(nav: Nav) = Row(Modifier.fillMaxWidth().background(Ui.surface)
         Column(Modifier.weight(1f).heightIn(min = 60.dp).tap { nav.choose(n) }.semantics { selected = here }, Arrangement.Center, Alignment.CenterHorizontally) {
             Icon(if (here) w.on else w.off, 23.dp, if (here) Ui.text else Ui.faint); Spacer(Modifier.height(3.dp)); Text(w.name, size = small(18.dp), weight = 600, lines = 1, color = if (here) Ui.text else Ui.faint, leading = 1.2f)
         } } }
+/** The clock and the icons have one colour across the whole window, white while a dark picture reaches up behind them ([art]).
+ *  Beside such a picture the rail of a light theme would be white under them, so its top is made dark as well. */
+fun darkStrip(art: Boolean, dark: Boolean) = art && !dark
 @Composable
-private fun Rail(nav: Nav, a: Account, wide: Boolean) = Column(Modifier.fillMaxHeight().background(Ui.surface).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)).width(if (wide) 232.dp else 84.dp).verticalScroll(rememberScrollState()).padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 8.dp), horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
+private fun Rail(nav: Nav, a: Account, wide: Boolean, strip: Boolean) = Column(Modifier.fillMaxHeight().background(Ui.surface).topStrip(strip, WindowInsets.statusBars, Dark.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)).width(if (wide) 232.dp else 84.dp).verticalScroll(rememberScrollState()).padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 8.dp), horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
     Avatar(nav, a, false, wide); Spacer(Modifier.height(if (wide) 14.dp else 6.dp))
     ways.forEachIndexed { n, w -> val here = n == nav.tab; val c = if (here) Ui.text else Ui.faint; val does = { nav.choose(n) }
         if (wide) Row(Modifier.padding(vertical = 2.dp).fillMaxWidth().heightIn(min = 48.dp).tap(does = does).clip(Ui.media).background(if (here) Ui.tonal else Color.Transparent).padding(horizontal = 14.dp).semantics { selected = here }, verticalAlignment = Alignment.CenterVertically) { Icon(if (here) w.on else w.off, 23.dp, c); Spacer(Modifier.width(16.dp)); Text(w.name, weight = 600, lines = 1, color = if (here) Ui.text else Ui.muted) }
@@ -128,6 +132,9 @@ private fun Rail(nav: Nav, a: Account, wide: Boolean) = Column(Modifier.fillMaxH
             Box(Modifier.size(52.dp, 30.dp).clip(Ui.pill).background(if (here) Ui.tonal else Color.Transparent), Alignment.Center) { Icon(if (here) w.on else w.off, 23.dp, c) }; Spacer(Modifier.height(3.dp)); Text(w.name, size = small(13.dp), weight = 600, lines = 1, color = c, leading = 1.2f) }
     }
 }
+
+/** A strip behind the status bar */
+private fun Modifier.topStrip(on: Boolean, bars: WindowInsets, color: Color) = if (!on) this else drawBehind { drawRect(color, size = Size(size.width, bars.getTop(this).toFloat())) }
 
 // ---- the person
 
