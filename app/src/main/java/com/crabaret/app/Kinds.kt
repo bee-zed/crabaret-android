@@ -26,6 +26,14 @@ fun scene(view: Item) = "parentId=${view.id}&recursive=true&includeItemTypes=${i
 /** The new titles of a library. A Jellyfin server would add the photos of a home videos library. */
 fun latest(view: Item) = "parentId=${view.id}&limit=16" + if (view.ofVideos) "&includeItemTypes=${kinds(view)}" else ""
 
+/** The groups of what a search found, in the order they are shown */
+enum class Group(val wide: Boolean) { FILMS(false), SERIES(false), EPISODES(true), VIDEOS(true), MUSIC_VIDEOS(true) }
+fun grouped(found: List<Item>): List<Pair<Group, List<Item>>> {
+    val of = found.groupBy { when (it.type) { "Series" -> Group.SERIES; "Episode" -> Group.EPISODES; "Video" -> Group.VIDEOS; "MusicVideo" -> Group.MUSIC_VIDEOS; else -> Group.FILMS } }
+    return Group.values().mapNotNull { g -> of[g]?.let { g to it } }
+}
+const val SEARCHED = "Movie,Series,Episode,Video,MusicVideo"
+
 /** An order of a list: by what, and which way round */
 class Sort(val name: String, val by: String, val order: String)
 val sorts = listOf(Sort("Name", "SortName", "Ascending"), Sort("Newest first", "DateCreated,SortName", "Descending"), Sort("Year", "PremiereDate,ProductionYear,SortName", "Descending"), Sort("Rating", "CommunityRating,SortName", "Descending"))

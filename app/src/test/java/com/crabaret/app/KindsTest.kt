@@ -28,6 +28,12 @@ class KindsTest {
         for ((kind, wide) in listOf("homevideos" to true, "musicvideos" to true, "movies" to false, "" to false))
             assertEquals(kind, listOf(wide), mainShelves(HomeParts(listOf(view(kind)), emptyList(), emptyList(), emptyList(), mapOf("x" to one), emptyMap(), emptyList())).map { it.wide })
     }
+    @Test fun `what was found stands in its group, videos after the rest`() {
+        val found = listOf("MusicVideo", "Video", "Episode", "Series", "Movie").map { item(JSONObject().put("Id", it).put("Type", it)) }
+        assertEquals(listOf(Group.FILMS, Group.SERIES, Group.EPISODES, Group.VIDEOS, Group.MUSIC_VIDEOS), grouped(found).map { it.first })
+        assertEquals(listOf("Movie", "Series", "Episode", "Video", "MusicVideo"), grouped(found).map { it.second.single().id })
+        assertEquals("Movie,Series,Episode,Video,MusicVideo", SEARCHED)
+    }
     @Test fun `films and series are listed all at once, as before`() {
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie&sortBy=SortName&sortOrder=Ascending", listing(view("movies"), 0, false))
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie,Series,Video&sortBy=DateCreated,SortName&sortOrder=Descending&filters=IsUnplayed", listing(view(""), 1, true))
