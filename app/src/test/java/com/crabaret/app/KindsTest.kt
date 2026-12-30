@@ -1,5 +1,6 @@
 package com.crabaret.app
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,5 +11,24 @@ class KindsTest {
         // A folder never opens as a film
         for (t in listOf("Movie", "Series", "Episode", "Video", "MusicVideo", "Trailer")) assertEquals(t, Target.DETAILS, target(t))
         for (t in listOf("Photo", "PhotoAlbum", "BoxSet", "Audio", "")) assertEquals(t, Target.NOTHING, target(t))
+    }
+    private fun view(collection: String, type: String = "CollectionFolder") = item(JSONObject().put("Id", "x").put("Type", type).put("CollectionType", collection))
+
+    @Test fun `each kind of library asks for its own titles`() {
+        assertEquals(listOf("Movie", "Series", "Video", "MusicVideo", "Movie,Series,Video"), listOf("movies", "tvshows", "homevideos", "musicvideos", "").map { kinds(view(it)) })
+    }
+    @Test fun `films and series are listed all at once, as before`() {
+        assertEquals("parentId=x&recursive=true&includeItemTypes=Movie&sortBy=SortName&sortOrder=Ascending", listing(view("movies"), 0, false))
+        assertEquals("parentId=x&recursive=true&includeItemTypes=Movie,Series,Video&sortBy=DateCreated,SortName&sortOrder=Descending&filters=IsUnplayed", listing(view(""), 1, true))
+        assertEquals(false, view("").levels)
+    }
+    @Test fun `home and music videos are listed level by level, folders first whatever the order`() {
+        assertEquals("parentId=x&includeItemTypes=Folder,Video&sortBy=IsFolder,SortName&sortOrder=Ascending,Ascending", listing(view("homevideos"), 0, false))
+        assertEquals("parentId=x&includeItemTypes=Folder,MusicVideo&sortBy=IsFolder,DateCreated,SortName&sortOrder=Ascending,Descending", listing(view("musicvideos"), 1, false))
+    }
+    @Test fun `a folder is not taken for a mixed library`() {
+        val f = view("", "Folder")
+        assertEquals(true, f.levels)
+        assertEquals("parentId=x&includeItemTypes=Folder,Video,MusicVideo&sortBy=IsFolder,SortName&sortOrder=Ascending,Ascending&filters=IsUnplayed", listing(f, 0, true))
     }
 }
