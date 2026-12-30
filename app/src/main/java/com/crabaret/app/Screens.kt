@@ -366,11 +366,12 @@ fun Details(p: DetailsPage, nav: Nav) {
     UnderNotice(line, ::reload) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 32.dp)) {
-            if (f.narrow) item { OnArt { Box(Modifier.fillMaxWidth().height(high)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
+            // Dark also without a picture: the name and facts on it are white in every theme
+            if (f.narrow) item { OnArt { Box(Modifier.fillMaxWidth().height(high).background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
                 // A little above the middle, clear of the title
                 Step(false, Modifier.align(BiasAlignment(-1f, -0.2f)).padding(start = 6.dp)); Step(true, Modifier.align(BiasAlignment(1f, -0.2f)).padding(end = 6.dp)) } } }
             // The poster, the name and all buttons side by side, as high as they need
-            else item { OnArt { Box(Modifier.fillMaxWidth()) { Picture(i.backdrop ?: i.wide, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
+            else item { OnArt { Box(Modifier.fillMaxWidth().background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
                 Row(Modifier.statusBarsPadding().padding(start = if (f.low) 62.dp else 24.dp, end = Ui.side, top = if (f.low) 10.dp else maxOf(60f, f.height * 0.16f).coerceAtMost(180f).dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
                     if (steps) { Step(false, Modifier.align(Alignment.CenterVertically)); Spacer(Modifier.width(14.dp)) }
                     // A video has no poster: its picture, when it has one, is already behind the name
