@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -23,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -111,11 +113,16 @@ fun Card(i: Item, wide: Boolean, modifier: Modifier = Modifier, s: Selection? = 
         Text(if (i.isEpisode) listOf(i.number, i.name).filter { it.isNotEmpty() }.joinToString("  ") else if (i.type == "Season") i.name else if (i.type == "Folder" && i.videos >= 0) pluralStringResource(R.plurals.videos, i.videos, i.videos) else if (i.type == "MusicVideo" && i.artists.isNotEmpty()) i.artists else if (i.year > 0) "${i.year}" else " ", size = 13.sp, color = Ui.faint, lines = 1, leading = 1.35f)
     }
 }
+/** Whether a row must go back to its start: another title is first in it now. A row keeps the title it stands at, so a new one before it would be out of sight. */
+fun fromStart(was: String?, now: String?) = was != now
 @Composable
 private fun ShelfRow(s: Shelf, nav: Nav, side: Dp = Ui.side) {
+    // Kept with the place in the row: after Back both are as they were
+    val row = rememberLazyListState(); val head = s.items.firstOrNull()?.id; var seen by rememberSaveable { mutableStateOf(head) }
+    SideEffect { if (fromStart(seen, head)) { seen = head; row.requestScrollToItem(0) } }
     val more: (() -> Unit)? = s.view?.let { v -> { nav.open(v) } } ?: s.more?.let { q -> { nav.open(LibraryPage(s.name, q)) } }
     Row(Modifier.fillMaxWidth().then(if (more != null) Modifier.tap(does = more) else Modifier).padding(start = side, end = side, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text(s.name, Modifier.semantics { heading() }, 19.sp, 700, leading = 1.2f, tight = true); if (more != null) { Spacer(Modifier.width(4.dp)); Icon(Icons.next, 17.dp, Ui.faint) } }
-    LazyRow(contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.items, { it.id }) { i -> Card(i, s.wide, Modifier.width(if (s.wide) 214.dp else 124.dp)) { nav.open(i) } } }
+    LazyRow(state = row, contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.items, { it.id }) { i -> Card(i, s.wide, Modifier.width(if (s.wide) 214.dp else 124.dp)) { nav.open(i) } } }
 }
 private fun facts(i: Item) = listOfNotNull(i.year.takeIf { it > 0 }?.toString(), i.official.ifEmpty { null }, length(i.ticks).ifEmpty { null }, i.height.takeIf { it > 0 }?.let { if (it > 1440) "4K" else if (it > 1080) "1440p" else if (it > 720) "1080p" else if (it > 480) "720p" else "SD" })
 @Composable
