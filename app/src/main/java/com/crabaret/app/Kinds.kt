@@ -27,10 +27,10 @@ fun scene(view: Item) = "parentId=${view.id}&recursive=true&includeItemTypes=${i
 fun latest(view: Item) = "parentId=${view.id}&limit=16" + if (view.ofVideos) "&includeItemTypes=${kinds(view)}" else ""
 
 /** The groups of what a search found, in the order they are shown */
-enum class Group(val wide: Boolean) { FILMS(false), SERIES(false), EPISODES(true), VIDEOS(true), MUSIC_VIDEOS(true) }
-fun grouped(found: List<Item>): List<Pair<Group, List<Item>>> {
-    val of = found.groupBy { when (it.type) { "Series" -> Group.SERIES; "Episode" -> Group.EPISODES; "Video" -> Group.VIDEOS; "MusicVideo" -> Group.MUSIC_VIDEOS; else -> Group.FILMS } }
-    return Group.values().mapNotNull { g -> of[g]?.let { g to it } }
+enum class SearchGroup(val wide: Boolean) { FILMS(false), SERIES(false), EPISODES(true), VIDEOS(true), MUSIC_VIDEOS(true) }
+fun grouped(found: List<Item>): List<Pair<SearchGroup, List<Item>>> {
+    val of = found.groupBy { when (it.type) { "Series" -> SearchGroup.SERIES; "Episode" -> SearchGroup.EPISODES; "Video" -> SearchGroup.VIDEOS; "MusicVideo" -> SearchGroup.MUSIC_VIDEOS; else -> SearchGroup.FILMS } }
+    return SearchGroup.values().mapNotNull { g -> of[g]?.let { g to it } }
 }
 const val SEARCHED = "Movie,Series,Episode,Video,MusicVideo"
 

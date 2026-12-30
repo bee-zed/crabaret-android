@@ -281,7 +281,7 @@ fun Favourites(p: FavouritesPage, nav: Nav) {
         Box(Modifier.padding(start = Ui.side, end = FACE)) { Title("Favourites") }; val a = p.all; val e = p.problem
         when { a == null -> if (e != null) Problem(e) { again++ } else Center(); a.isEmpty() -> Text("Tap the heart on a film or a series to keep it here.", Modifier.padding(horizontal = Ui.side), color = Ui.muted)
             // Videos have wide pictures, so they stand in rows of their own below the posters
-            else -> { val (videos, rest) = a.partition { it.isVideo }; val names = mapOf(Group.VIDEOS to stringResource(R.string.videos_group), Group.MUSIC_VIDEOS to stringResource(R.string.music_videos_group))
+            else -> { val (videos, rest) = a.partition { it.isVideo }; val names = mapOf(SearchGroup.VIDEOS to stringResource(R.string.videos_group), SearchGroup.MUSIC_VIDEOS to stringResource(R.string.music_videos_group))
                 Posters(rest, p.grid, nav) { Column { grouped(videos).forEach { (g, l) -> ShelfRow(Shelf(names.getValue(g), l, true), nav, 0.dp) } } } } }
     }
 }
@@ -295,7 +295,7 @@ fun Search(p: SearchPage, nav: Nav) {
         if (e != null) Problem(e) { p.problem = null; again++ } else if (f != null && f.isEmpty()) Text("Nothing found for “${p.text.trim()}”.", Modifier.padding(Ui.side), color = Ui.muted)
         else if (f != null) { val videos = stringResource(R.string.videos_group); val music = stringResource(R.string.music_videos_group)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                grouped(f).forEach { (g, l) -> val n = when (g) { Group.FILMS -> "Films"; Group.SERIES -> "Series"; Group.EPISODES -> "Episodes"; Group.VIDEOS -> videos; Group.MUSIC_VIDEOS -> music }
+                grouped(f).forEach { (g, l) -> val n = when (g) { SearchGroup.FILMS -> "Films"; SearchGroup.SERIES -> "Series"; SearchGroup.EPISODES -> "Episodes"; SearchGroup.VIDEOS -> videos; SearchGroup.MUSIC_VIDEOS -> music }
                     item(n) { Column { ShelfRow(Shelf(n, l, g.wide), nav) } } } } }
     }
 }

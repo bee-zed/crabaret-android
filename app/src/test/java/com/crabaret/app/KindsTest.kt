@@ -30,7 +30,7 @@ class KindsTest {
     }
     @Test fun `what was found stands in its group, videos after the rest`() {
         val found = listOf("MusicVideo", "Video", "Episode", "Series", "Movie").map { item(JSONObject().put("Id", it).put("Type", it)) }
-        assertEquals(listOf(Group.FILMS, Group.SERIES, Group.EPISODES, Group.VIDEOS, Group.MUSIC_VIDEOS), grouped(found).map { it.first })
+        assertEquals(listOf(SearchGroup.FILMS, SearchGroup.SERIES, SearchGroup.EPISODES, SearchGroup.VIDEOS, SearchGroup.MUSIC_VIDEOS), grouped(found).map { it.first })
         assertEquals(listOf("Movie", "Series", "Episode", "Video", "MusicVideo"), grouped(found).map { it.second.single().id })
         assertEquals("Movie,Series,Episode,Video,MusicVideo", SEARCHED)
     }
