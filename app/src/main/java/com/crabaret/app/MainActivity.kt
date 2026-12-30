@@ -152,7 +152,9 @@ class Nav {
     val top get() = pair && open.size < 2
     operator fun contains(p: Page) = p in tabs || stacks.any { p in it }
     fun open(p: Page) { stacks[tab].add(p) }
-    fun open(i: Item) = open(when (i.type) { "CollectionFolder" -> LibraryPage(i); "Season" -> SeasonPage(i.seriesId, i.id, i); else -> DetailsPage(i.id, i) })
+    /** Set when something was tapped that the app has no page for, until that was said */
+    var unshown by mutableStateOf(false)
+    fun open(i: Item) { when (target(i.type)) { Target.LIBRARY -> open(LibraryPage(i)); Target.SEASON -> open(SeasonPage(i.seriesId, i.id, i)); Target.DETAILS -> open(DetailsPage(i.id, i)); Target.NOTHING -> unshown = true } }
     /** Another page takes the place of the present one */
     fun swap(p: Page) { val s = stacks[tab]; if (s.isEmpty()) s.add(p) else s[s.lastIndex] = p }
     /** Opens the settings, or one page of them with the list below it, and leaves those that are open. They begin anew: what was typed and never saved is gone. */

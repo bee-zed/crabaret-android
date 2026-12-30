@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -47,6 +48,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -94,7 +96,7 @@ fun Shell(nav: Nav, page: @Composable () -> Unit) { val f = LocalFrame.current; 
                 if (bar && !nav.deep) Box(Modifier.zIndex(1f).align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 8.dp)) { Avatar(nav, a, true) }
                 page()
             }
-            if (!whole) { MarkedNote(); Notes(nav) }
+            if (!whole) { MarkedNote(); Unshown(nav); Notes(nav) }
             if (bar) Below(nav) else Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
@@ -102,6 +104,11 @@ fun Shell(nav: Nav, page: @Composable () -> Unit) { val f = LocalFrame.current; 
         "out" -> Sure("Sign out", "To come back you need your username and password.", "Sign out", { a.ask = "" }) { Server.signOut() }
         "switch" -> Sure("Switch server", "This signs you out of ${Server.name}. Then you can choose another server.", "Switch server", { a.ask = "" }) { Server.leave() }
     }
+}
+@Composable
+private fun Unshown(nav: Nav) { if (!nav.unshown) return
+    LaunchedEffect(Unit) { delay(5000); nav.unshown = false }
+    Strip(stringResource(R.string.cannot_show), "", {}) { nav.unshown = false }
 }
 /** Names under icons grow with the letters of the phone, but only as far as there is room */
 @Composable
