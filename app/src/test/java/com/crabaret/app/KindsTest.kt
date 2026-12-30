@@ -38,6 +38,17 @@ class KindsTest {
         assertEquals(listOf(R.string.kind_movies, R.string.kind_shows, R.string.kind_homevideos, R.string.kind_musicvideos, R.string.kind_mixed), listOf("movies", "tvshows", "homevideos", "musicvideos", "mixed").map { kindName(it) })
         for (k in listOf("books", "music", "")) assertEquals(k, null, kindName(k))
     }
+    @Test fun `the new kinds are offered to a server that takes them`() {
+        val old = listOf("movies", "tvshows")
+        for (s in listOf(null, Kind("Jellyfin", "10.11", 9), Kind("", ""), Kind(CRABARET, "0.5.4", 2, 1), Kind(CRABARET, "", 1, 1))) assertEquals("$s", old, offered(s))
+        for (api in listOf(3, 4)) assertEquals(old + listOf("homevideos", "musicvideos", "mixed"), offered(Kind(CRABARET, "0.6.0", api, 1)))
+    }
+    @Test fun `what a new folder holds is guessed from its name`() {
+        val new = Kind(CRABARET, "0.6.0", 3, 1); val old = Kind(CRABARET, "0.5.4", 2, 1)
+        for ((path, kind) in listOf("/srv/Music Videos" to "musicvideos", "/srv/home-videos/" to "homevideos", "D:\\Media\\Home Movies" to "homevideos", "/home/me/TV" to "tvshows", "/srv/Films" to "movies", "/home/videos/Films" to "movies"))
+            assertEquals(path, kind, guess(path, new))
+        assertEquals("movies", guess("/srv/Music Videos", old)); assertEquals("tvshows", guess("/srv/Shows", old))
+    }
     @Test fun `films and series are listed all at once, as before`() {
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie&sortBy=SortName&sortOrder=Ascending", listing(view("movies"), 0, false))
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie,Series,Video&sortBy=DateCreated,SortName&sortOrder=Descending&filters=IsUnplayed", listing(view(""), 1, true))

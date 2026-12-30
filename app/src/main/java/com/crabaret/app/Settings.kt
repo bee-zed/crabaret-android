@@ -455,7 +455,7 @@ private fun NewFolder(p: SettingPage, nav: Nav) {
     if (chosen != null) {
         val name = t["name"].orEmpty(); val kind = t["kind"] ?: "movies"
         Text(chosen, color = Ui.muted); Input("Name", name) { t["name"] = it.take(60) }; Spacer(Modifier.height(18.dp))
-        Rows { Pick("Content type", listOf("movies", "tvshows").map { it to kindWords(it) }, kind) { t["kind"] = it } }
+        Rows { Pick("Content type", offered(Match.server).map { it to kindWords(it) }, kind) { t["kind"] = it } }
         Ended(p.work); Save(p.work, "Add", name.isNotBlank()) { p.work.go("", { if (nav.page === p) nav.back() }) { Hub.folders { it += JSONObject().put("name", name.trim()).put("kind", kind).put("path", chosen) }; null } }
         return
     }
@@ -463,7 +463,7 @@ private fun NewFolder(p: SettingPage, nav: Nav) {
     if (e != null) { Note(e, Ui.negative); Spacer(Modifier.height(14.dp)); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Button("Try again", main = false) { again++ }; if (at.isNotEmpty()) Button("Start over", main = false) { t.remove("at") } }; return }
     if (h == null) { Waiting(Modifier.padding(top = 20.dp)); return }
     val path = h.text("path"); if (path.isNotEmpty()) Text(path, color = Ui.muted)
-    Spacer(Modifier.height(12.dp)); Button("Use this folder", Modifier.broad(), on = path.isNotEmpty() && path == at || at.isEmpty() && path.isNotEmpty()) { t["name"] = path.substringAfterLast('/'); t["kind"] = if (Regex("tv|show|serie", RegexOption.IGNORE_CASE).containsMatchIn(path)) "tvshows" else "movies"; t["chosen"] = path }
+    Spacer(Modifier.height(12.dp)); Button("Use this folder", Modifier.broad(), on = path.isNotEmpty() && path == at || at.isEmpty() && path.isNotEmpty()) { t["name"] = path.substringAfterLast('/'); t["kind"] = guess(path, Match.server); t["chosen"] = path }
     val n = h.optInt("videos"); if (n > 0) Text("Videos directly in this folder: $n", Modifier.padding(top = 10.dp), 14.sp, color = Ui.muted)
     Spacer(Modifier.height(12.dp)); val inside = h.optJSONArray("folders").objects(); val above = up()
     Rows { if (above != null) Entry("Up", icon = Icons.up, more = false) { t["at"] = above }; inside.forEach { f -> Entry(f.text("name"), icon = Icons.folder) { t["at"] = f.text("path") } }; if (inside.isEmpty()) Text("There are no folders in here.", Modifier.padding(16.dp), color = Ui.faint) }

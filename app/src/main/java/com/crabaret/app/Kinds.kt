@@ -37,6 +37,21 @@ const val SEARCHED = "Movie,Series,Episode,Video,MusicVideo"
 /** What a Crabaret server's kind of library is called; null: a kind this app does not know. The server names a mixed library "mixed". */
 fun kindName(kind: String): Int? = when (kind) { "movies" -> R.string.kind_movies; "tvshows" -> R.string.kind_shows; "homevideos" -> R.string.kind_homevideos; "musicvideos" -> R.string.kind_musicvideos; "mixed" -> R.string.kind_mixed; else -> null }
 
+/** The kinds a folder can be added as. An older server refuses the new ones, or would take them for movies. */
+fun offered(server: Kind?) = listOf("movies", "tvshows") + if (newKinds(server)) listOf("homevideos", "musicvideos", "mixed") else emptyList()
+private fun newKinds(server: Kind?) = server != null && server.ours && server.api >= KINDS_API
+/** What a folder probably holds, to begin with. Only its own name says whether it is videos: every path of a Linux computer may begin with "home". */
+fun guess(path: String, server: Kind?): String {
+    val name = path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
+    fun has(what: String, where: String) = Regex(what, RegexOption.IGNORE_CASE).containsMatchIn(where)
+    return when {
+        newKinds(server) && has("music.?videos?", name) -> "musicvideos"
+        newKinds(server) && has("home.?(videos?|movies)", name) -> "homevideos"
+        has("tv|show|serie", path) -> "tvshows"
+        else -> "movies"
+    }
+}
+
 /** An order of a list: by what, and which way round */
 class Sort(val name: String, val by: String, val order: String)
 val sorts = listOf(Sort("Name", "SortName", "Ascending"), Sort("Newest first", "DateCreated,SortName", "Descending"), Sort("Year", "PremiereDate,ProductionYear,SortName", "Descending"), Sort("Rating", "CommunityRating,SortName", "Descending"))

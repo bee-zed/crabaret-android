@@ -31,6 +31,10 @@ import java.net.URL
 const val API = 2
 const val NEEDS = 1
 
+/** From this number on, a Crabaret server takes home video, music video and mixed libraries (0.6.0). Apart from [API]: raising
+ *  that would tell the people of every older server that something is missing. */
+const val KINDS_API = 3
+
 /** [OTHER]: not a Crabaret server, so there is nothing to compare. [BEHIND]: works, with some things missing. */
 enum class Fit { UNKNOWN, OTHER, FINE, BEHIND, OLD_APP, OLD_SERVER;
     val bad get() = this == OLD_APP || this == OLD_SERVER }
