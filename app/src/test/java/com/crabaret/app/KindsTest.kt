@@ -14,6 +14,10 @@ class KindsTest {
     }
     private fun view(collection: String, type: String = "CollectionFolder") = item(JSONObject().put("Id", "x").put("Type", type).put("CollectionType", collection))
 
+    @Test fun `libraries of all five kinds are shown, and no others`() {
+        val all = listOf("movies", "tvshows", "homevideos", "musicvideos", "", "music", "books", "boxsets").map { view(it) }
+        assertEquals(listOf("movies", "tvshows", "homevideos", "musicvideos", ""), libraries(all).map { it.collection })
+    }
     @Test fun `each kind of library asks for its own titles`() {
         assertEquals(listOf("Movie", "Series", "Video", "MusicVideo", "Movie,Series,Video"), listOf("movies", "tvshows", "homevideos", "musicvideos", "").map { kinds(view(it)) })
     }

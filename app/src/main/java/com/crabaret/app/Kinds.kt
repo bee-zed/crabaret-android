@@ -11,12 +11,17 @@ fun target(type: String) = when (type) {
     else -> Target.NOTHING
 }
 
+/** The libraries this app can show; one without a kind holds films and series */
+fun libraries(all: List<Item>) = all.filter { it.collection in listOf("movies", "tvshows", "homevideos", "musicvideos", "") }
 /** A home videos or music videos library */
 val Item.ofVideos get() = collection == "homevideos" || collection == "musicvideos"
 /** Its page goes level by level, with folders and videos: such a library, and every folder */
 val Item.levels get() = type == "Folder" || ofVideos
 /** The titles a library holds, as the server is asked for them: also for its rows on Home, so never folders */
 fun kinds(view: Item) = when (view.collection) { "movies" -> "Movie"; "tvshows" -> "Series"; "homevideos" -> "Video"; "musicvideos" -> "MusicVideo"; else -> "Movie,Series,Video" }
+
+/** The newest title whose picture can stand for a library that has none. Home and music videos have no scenery; their own pictures are wide. */
+fun scene(view: Item) = "parentId=${view.id}&recursive=true&includeItemTypes=${if (view.ofVideos) kinds(view) else "Movie,Series,Video"}&imageTypes=${if (view.ofVideos) "Primary" else "Backdrop"}&sortBy=DateCreated&sortOrder=Descending&limit=1"
 
 /** An order of a list: by what, and which way round */
 class Sort(val name: String, val by: String, val order: String)

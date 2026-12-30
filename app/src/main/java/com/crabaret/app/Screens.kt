@@ -126,8 +126,6 @@ private fun Name(i: Item, big: Boolean = true, low: Boolean = false) { val s = i
     else Text(s, Modifier.semantics { heading() }, if (big) 32.sp else 26.sp, 800, leading = 1.1f, tight = true, lines = if (low) 2 else 3) }
 val shade = Brush.verticalGradient(0f to Color(0x73060709), 0.35f to Color(0x40060709), 0.7f to Color(0xD1060709), 1f to Color(0xFF0B0C0E))
 
-/** The libraries this app can show */
-fun libraries(all: List<Item>) = all.filter { it.collection in listOf("movies", "tvshows", "homevideos", "") }
 /** Up to two rows for the titles watched last, the series for an episode. Rows with little in them are left out, and no title is in both. */
 suspend fun because(titles: List<Item>): List<Shelf> {
     val out = titles.map { it.id }.toSet(); var first: Pair<Item, List<Item>>? = null; var bad: java.io.IOException? = null
