@@ -112,10 +112,10 @@ fun Card(i: Item, wide: Boolean, modifier: Modifier = Modifier, s: Selection? = 
     }
 }
 @Composable
-private fun ShelfRow(s: Shelf, nav: Nav) {
+private fun ShelfRow(s: Shelf, nav: Nav, side: Dp = Ui.side) {
     val more: (() -> Unit)? = s.view?.let { v -> { nav.open(v) } } ?: s.more?.let { q -> { nav.open(LibraryPage(s.name, q)) } }
-    Row(Modifier.fillMaxWidth().then(if (more != null) Modifier.tap(does = more) else Modifier).padding(start = Ui.side, end = Ui.side, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text(s.name, Modifier.semantics { heading() }, 19.sp, 700, leading = 1.2f, tight = true); if (more != null) { Spacer(Modifier.width(4.dp)); Icon(Icons.next, 17.dp, Ui.faint) } }
-    LazyRow(contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.items, { it.id }) { i -> Card(i, s.wide, Modifier.width(if (s.wide) 214.dp else 124.dp)) { nav.open(i) } } }
+    Row(Modifier.fillMaxWidth().then(if (more != null) Modifier.tap(does = more) else Modifier).padding(start = side, end = side, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text(s.name, Modifier.semantics { heading() }, 19.sp, 700, leading = 1.2f, tight = true); if (more != null) { Spacer(Modifier.width(4.dp)); Icon(Icons.next, 17.dp, Ui.faint) } }
+    LazyRow(contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(s.items, { it.id }) { i -> Card(i, s.wide, Modifier.width(if (s.wide) 214.dp else 124.dp)) { nav.open(i) } } }
 }
 private fun facts(i: Item) = listOfNotNull(i.year.takeIf { it > 0 }?.toString(), i.official.ifEmpty { null }, length(i.ticks).ifEmpty { null }, i.height.takeIf { it > 0 }?.let { if (it > 1440) "4K" else if (it > 1080) "1440p" else if (it > 720) "1080p" else if (it > 480) "720p" else "SD" })
 @Composable
@@ -276,10 +276,13 @@ fun Library(p: LibraryPage, nav: Nav) {
 @Composable
 fun Favourites(p: FavouritesPage, nav: Nav) {
     var again by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Server.changes, again) { if (p.seen != Server.changes || p.all == null) p.load { p.all = Server.list("/Items?userId=${Server.userId}&recursive=true&filters=IsFavorite&includeItemTypes=Movie,Series,Season,Episode&sortBy=SortName&limit=300"); p.seen = Server.changes } }
+    LaunchedEffect(Server.changes, again) { if (p.seen != Server.changes || p.all == null) p.load { p.all = Server.list("/Items?userId=${Server.userId}&recursive=true&filters=IsFavorite&includeItemTypes=Movie,Series,Season,Episode,Video,MusicVideo&sortBy=SortName&limit=300"); p.seen = Server.changes } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.padding(start = Ui.side, end = FACE)) { Title("Favourites") }; val a = p.all; val e = p.problem
-        when { a == null -> if (e != null) Problem(e) { again++ } else Center(); a.isEmpty() -> Text("Tap the heart on a film or a series to keep it here.", Modifier.padding(horizontal = Ui.side), color = Ui.muted); else -> Posters(a, p.grid, nav) }
+        when { a == null -> if (e != null) Problem(e) { again++ } else Center(); a.isEmpty() -> Text("Tap the heart on a film or a series to keep it here.", Modifier.padding(horizontal = Ui.side), color = Ui.muted)
+            // Videos have wide pictures, so they stand in rows of their own below the posters
+            else -> { val (videos, rest) = a.partition { it.isVideo }; val names = mapOf(Group.VIDEOS to stringResource(R.string.videos_group), Group.MUSIC_VIDEOS to stringResource(R.string.music_videos_group))
+                Posters(rest, p.grid, nav) { Column { grouped(videos).forEach { (g, l) -> ShelfRow(Shelf(names.getValue(g), l, true), nav, 0.dp) } } } } }
     }
 }
 @Composable
