@@ -329,7 +329,6 @@ fun Details(p: DetailsPage, nav: Nav) {
     val i = p.item
     if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits() }; return }
     val asking = rememberAsking(p)
-    val f = LocalFrame.current; val high = if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270.dp else 210.dp) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
     val series = i.type == "Series"; val all = p.episodes; val what = if (!series) i else if (all == null) p.next else startOf(all, p.next)
     val done = if (series && all != null) all.isNotEmpty() && all.all { it.played } else i.played
     fun whole(on: Boolean) = asking.all(i.id, i.name, on, all) { true }
@@ -375,12 +374,15 @@ fun Details(p: DetailsPage, nav: Nav) {
     UnderNotice(line, ::reload) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 32.dp)) {
+            // Each of the two asks for the window's size itself. After a turn a list can draw a row once more as it was written before the
+            // turn, and a size handed to it from outside is then the old one: two rows of buttons on a page come back to from another tab.
             // Dark also without a picture: the name and facts on it are white in every theme
-            if (f.narrow) item { OnArt { Box(Modifier.fillMaxWidth().height(high).background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
+            item { val f = LocalFrame.current; if (f.narrow) OnArt { val high = if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270.dp else 210.dp) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
+                Box(Modifier.fillMaxWidth().height(high).background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
                 // A little above the middle, clear of the title
-                Step(false, Modifier.align(BiasAlignment(-1f, -0.2f)).padding(start = 6.dp)); Step(true, Modifier.align(BiasAlignment(1f, -0.2f)).padding(end = 6.dp)) } } }
+                Step(false, Modifier.align(BiasAlignment(-1f, -0.2f)).padding(start = 6.dp)); Step(true, Modifier.align(BiasAlignment(1f, -0.2f)).padding(end = 6.dp)) } }
             // The poster, the name and all buttons side by side, as high as they need
-            else item { OnArt {
+            else OnArt {
                 // A video has a wide picture and no poster. This header is too low to show it behind the name, so it stands in the poster's place.
                 val shot = if (i.isVideo) i.wide else null
                 Box(Modifier.fillMaxWidth().background(Ui.ground)) { Picture(if (shot == null) i.backdrop ?: i.wide else i.backdrop?.takeIf { it != shot }, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
@@ -391,8 +393,8 @@ fun Details(p: DetailsPage, nav: Nav) {
                     Column(Modifier.weight(1f)) { Name(i, !f.low, f.low); By(); Spacer(Modifier.height(if (f.low) 6.dp else 10.dp)); Facts(i); if (i.isEpisode) Numbered(8.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (f.low) 12.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
                     if (steps) { Spacer(Modifier.width(14.dp)); Step(true, Modifier.align(Alignment.CenterVertically)) }
                 } } } }
-            item { Column(Modifier.padding(horizontal = Ui.side).widthIn(max = 720.dp)) {
-                if (f.narrow) { if (i.isEpisode) Numbered(14.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (steps) 6.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
+            item { val narrow = LocalFrame.current.narrow; Column(Modifier.padding(horizontal = Ui.side).widthIn(max = 720.dp)) {
+                if (narrow) { if (i.isEpisode) Numbered(14.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (steps) 6.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
                 p.problem?.takeIf { it != p.lost || !series && line == null }?.let { Text(it, Modifier.padding(top = 12.dp), 14.sp, color = Ui.negative)
                     if (it == p.unloaded) Button("Try again", Modifier.padding(top = 8.dp), main = false) { reload() } }
                 if (p.said.isNotEmpty()) Text(p.said, Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, 14.sp, color = Ui.positive, leading = 1.35f)
