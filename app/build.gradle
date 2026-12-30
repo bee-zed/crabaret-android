@@ -21,7 +21,7 @@ def given = { String name, other -> test && project.hasProperty(name) ? project.
 android {
     namespace 'com.crabaret.app'
     compileSdk 36
-    defaultConfig { applicationId 'com.crabaret.app'; minSdk 26; targetSdk 36; versionCode given('testCode', 15) as int; versionName given('testName', '0.5.4')
+    defaultConfig { applicationId 'com.crabaret.app'; minSdk 26; targetSdk 36; versionCode given('testCode', 16) as int; versionName given('testName', '0.6.0')
         if (test) { applicationIdSuffix '.test'; versionNameSuffix '-test' }
         buildConfigField 'boolean', 'TEST', "$test"; buildConfigField 'int', 'DISCOVERY', "${given('testDiscovery', 7359)}"; buildConfigField 'String', 'UPDATES', "\"${given('testUpdates', '')}\"" }
     sourceSets { main.java.srcDirs += store ? 'src/store/java' : 'src/open/java'
