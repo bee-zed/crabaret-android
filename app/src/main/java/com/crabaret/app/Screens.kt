@@ -307,6 +307,8 @@ fun Search(p: SearchPage, nav: Nav) {
     }
 }
 
+/** How wide the box with a video's picture is on the sideways page of its title. Never so wide that the buttons beside it have no room. */
+fun shotWidth(width: Float, low: Boolean, pair: Boolean) = minOf(if (low) 256f else if (pair) 360f else 300f, (width - 180f) * 0.4f)
 @Composable
 fun Details(p: DetailsPage, nav: Nav) {
     val c = LocalContext.current; val run = rememberCoroutineScope(); var again by remember { mutableIntStateOf(0) }; var retry by remember { mutableIntStateOf(0) }; val u = "userId=${Server.userId}"
@@ -378,10 +380,13 @@ fun Details(p: DetailsPage, nav: Nav) {
                 // A little above the middle, clear of the title
                 Step(false, Modifier.align(BiasAlignment(-1f, -0.2f)).padding(start = 6.dp)); Step(true, Modifier.align(BiasAlignment(1f, -0.2f)).padding(end = 6.dp)) } } }
             // The poster, the name and all buttons side by side, as high as they need
-            else item { OnArt { Box(Modifier.fillMaxWidth().background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
-                Row(Modifier.statusBarsPadding().padding(start = if (f.low) 62.dp else 24.dp, end = Ui.side, top = if (f.low) 10.dp else maxOf(60f, f.height * 0.16f).coerceAtMost(180f).dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
+            else item { OnArt {
+                // A video has a wide picture and no poster. This header is too low to show it behind the name, so it stands in the poster's place.
+                val shot = if (i.isVideo) i.wide else null
+                Box(Modifier.fillMaxWidth().background(Ui.ground)) { Picture(if (shot == null) i.backdrop ?: i.wide else i.backdrop?.takeIf { it != shot }, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
+                Row(Modifier.statusBarsPadding().padding(start = if (f.low) 62.dp else 24.dp, end = Ui.side, top = if (!f.low) maxOf(60f, f.height * 0.16f).coerceAtMost(180f).dp else if (shot != null) 24.dp else 10.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
                     if (steps) { Step(false, Modifier.align(Alignment.CenterVertically)); Spacer(Modifier.width(14.dp)) }
-                    // A video has no poster: its picture, when it has one, is already behind the name
+                    if (shot != null) { Box(Modifier.width(shotWidth(f.width, f.low, f.pair).dp).aspectRatio(16f / 9).clip(Ui.media).background(Ui.raised)) { Picture(shot, Modifier.fillMaxSize()) }; Spacer(Modifier.width(if (f.low) 18.dp else 24.dp)) }
                     if (!i.isVideo && (!i.isEpisode || i.poster != null)) { Box(Modifier.width(if (f.low) 132.dp else if (f.pair) 210.dp else 170.dp).aspectRatio(2f / 3).clip(Ui.media).background(Ui.raised)) { Picture(i.poster, Modifier.fillMaxSize()) { Text(i.name, Modifier.padding(10.dp), 14.sp, 600, Ui.muted, 4, TextAlign.Center) } }; Spacer(Modifier.width(if (f.low) 18.dp else 24.dp)) }
                     Column(Modifier.weight(1f)) { Name(i, !f.low, f.low); By(); Spacer(Modifier.height(if (f.low) 6.dp else 10.dp)); Facts(i); if (i.isEpisode) Numbered(8.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (f.low) 12.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
                     if (steps) { Spacer(Modifier.width(14.dp)); Step(true, Modifier.align(Alignment.CenterVertically)) }

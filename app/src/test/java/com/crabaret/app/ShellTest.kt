@@ -20,6 +20,11 @@ class ShellTest {
 
     @Test fun `only a light theme needs a dark strip on the rail, and only beside a picture`() { assertTrue(darkStrip(art = true, dark = false)); assertFalse(darkStrip(art = true, dark = true)); assertFalse(darkStrip(art = false, dark = false)); assertFalse(darkStrip(art = false, dark = true)) }
 
+    @Test fun `a video's picture leaves room beside it`() {
+        assertEquals(256f, shotWidth(891f, low = true, pair = true), 0f); assertEquals(360f, shotWidth(1280f, low = false, pair = true), 0f)
+        assertEquals(168f, shotWidth(600f, low = true, pair = false), 0.1f)
+    }
+
     // ---- settings beside their list
     private fun Nav.where() = page.let { if (it is SettingPage) it.section.name else it::class.simpleName }
     @Test fun `in a narrow window the settings are pages on pages`() { val n = Nav()
