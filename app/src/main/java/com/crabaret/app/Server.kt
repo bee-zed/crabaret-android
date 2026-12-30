@@ -258,7 +258,7 @@ data class Item(
     /** A home video or a music video: its pictures are wide, never a poster */
     val isVideo get() = type == "Video" || type == "MusicVideo"
     val isEpisode get() = type == "Episode"
-    val isFolder get() = type == "Series" || type == "Season" || type == "CollectionFolder"
+    val isFolder get() = type == "Series" || type == "Season" || type == "CollectionFolder" || type == "Folder"
     val poster get() = if (isEpisode) seriesPoster ?: primary else primary ?: seriesPoster
     /** A wide picture: a frame of the episode, or the film's scenery */
     val wide get() = if (isEpisode) primary ?: thumb ?: backdrop else thumb ?: backdrop ?: primary

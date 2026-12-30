@@ -42,4 +42,11 @@ class SelectionTest {
         assertEquals("2026", putBack(Was("b", true, 0, 2, "2026"))!!.getString("LastPlayedDate"))
         assertEquals(Was("x", true, 9, 2, "d"), was(JSONObject("{\"Id\":\"x\",\"UserData\":{\"Played\":true,\"PlaybackPositionTicks\":9,\"PlayCount\":2,\"LastPlayedDate\":\"d\"}}")))
     }
+    @Test fun `what marking a title changes`() {
+        assertNull(below("a", "Movie", "u")); assertNull(below("v", "Video", "u")); assertNull(below("v", "MusicVideo", "u"))
+        assertEquals("/Shows/s/Episodes?userId=u&isMissing=false", below("s", "Series", "u"))
+        // A folder is not a series: its videos are all that lie below it, however deep
+        assertEquals("/Items?userId=u&parentId=f&recursive=true&includeItemTypes=Video,MusicVideo", below("f", "Folder", "u"))
+        assertTrue(it("f", "Folder").isFolder)
+    }
 }

@@ -54,7 +54,7 @@ fun putBack(w: Was): JSONObject? = if (!w.played && w.position == 0L && w.count 
 
 /** What the server is asked to do for marking */
 interface Keeper {
-    /** The title itself, or all that marking it changes: the episodes of a series */
+    /** The title itself, or all that marking it changes: the episodes of a series, the videos of a folder */
     suspend fun state(id: String, type: String): List<Was>
     suspend fun mark(id: String, on: Boolean)
     suspend fun restore(w: Was)
@@ -65,7 +65,11 @@ object Live : Keeper {
     override suspend fun restore(w: Was) { val body = putBack(w); if (body == null) Server.delete("/UserPlayedItems/${w.id}?userId=${Server.userId}") else Server.post("/UserItems/${w.id}/UserData?userId=${Server.userId}", body) }
 }
 /** Where the titles are listed that marking this one changes; null: only itself */
-fun below(id: String, type: String, user: String) = if (type == "Series" || type == "Season") "/Shows/$id/Episodes?userId=$user&isMissing=false" else null
+fun below(id: String, type: String, user: String) = when (type) {
+    "Series", "Season" -> "/Shows/$id/Episodes?userId=$user&isMissing=false"
+    "Folder" -> "/Items?userId=$user&parentId=$id&recursive=true&includeItemTypes=Video,MusicVideo"
+    else -> null
+}
 /** [failed]: what could not be marked; [changed]: how the titles stood that were changed */
 data class Outcome(val on: Boolean, val asked: Int, val failed: Set<String>, val changed: List<Was>)
 private suspend fun works(work: suspend () -> Unit) = try { work(); true } catch (_: IOException) { false } catch (_: JSONException) { false }
