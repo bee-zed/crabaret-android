@@ -250,7 +250,13 @@ data class Item(
     val seriesId: String, val seriesName: String, val seasonId: String, val index: Int, val season: Int, val collection: String, val people: List<Person>,
     val primary: Art?, val backdrop: Art?, val logo: Art?, val thumb: Art?, val seriesPoster: Art?,
     val position: Long, val percent: Float, val played: Boolean, val favorite: Boolean, val unplayed: Int, val height: Int, val shape: Float, val seasonName: String = "",
+    /** A folder: how many videos lie below it, however deep; -1: the server did not say */
+    val videos: Int = -1,
+    /** A music video */
+    val artists: String = "", val album: String = "",
 ) {
+    /** A home video or a music video: its pictures are wide, never a poster */
+    val isVideo get() = type == "Video" || type == "MusicVideo"
     val isEpisode get() = type == "Episode"
     val isFolder get() = type == "Series" || type == "Season" || type == "CollectionFolder"
     val poster get() = if (isEpisode) seriesPoster ?: primary else primary ?: seriesPoster
@@ -270,8 +276,8 @@ fun item(o: JSONObject): Item {
     val blurs = o.optJSONObject("ImageBlurHashes")
     fun picture(of: String, kind: String, tag: String, shape: Float = 16f / 9) = if (of.isEmpty() || tag.isEmpty()) null else Art("/Items/$of/Images/$kind?tag=${code(tag)}", if (kind == "Logo") null else blurs?.optJSONObject(kind)?.text(tag)?.ifEmpty { null }, shape)
     val type = o.text("Type"); val ratio = o.optDouble("PrimaryImageAspectRatio", 0.0).toFloat()
-    // An item's own main picture is a poster, but a frame for an episode and a wide one for a library
-    val main = if (ratio > 0) ratio else if (type == "Episode" || type == "CollectionFolder" || type == "UserView") 16f / 9 else 2f / 3
+    // An item's own main picture is a poster, but wide for an episode, a home or music video and a library
+    val main = if (ratio > 0) ratio else if (type in listOf("Episode", "CollectionFolder", "UserView", "Video", "MusicVideo")) 16f / 9 else 2f / 3
     val own = o.optJSONArray("BackdropImageTags")?.optString(0) ?: ""; val parent = o.optJSONArray("ParentBackdropImageTags")?.optString(0) ?: ""
     val series = o.text("SeriesId")
     val video = o.optJSONArray("MediaStreams").all().firstOrNull { it.optString("Type") == "Video" }
@@ -282,6 +288,8 @@ fun item(o: JSONObject): Item {
         picture(id, "Primary", tags.text("Primary"), main), picture(id, "Backdrop", own) ?: picture(o.text("ParentBackdropItemId"), "Backdrop", parent), picture(id, "Logo", tags.text("Logo")) ?: picture(o.text("ParentLogoItemId"), "Logo", o.text("ParentLogoImageTag")),
         picture(id, "Thumb", tags.text("Thumb")) ?: picture(o.text("ParentThumbItemId"), "Thumb", o.text("ParentThumbImageTag")), picture(series, "Primary", o.text("SeriesPrimaryImageTag"), 2f / 3),
         u.optLong("PlaybackPositionTicks"), u.optDouble("PlayedPercentage", 0.0).toFloat(), u.optBoolean("Played"), u.optBoolean("IsFavorite"), u.optInt("UnplayedItemCount"), video?.optInt("Height") ?: 0, shape(video ?: o), o.text("SeasonName"),
+        if (o.has("RecursiveItemCount")) o.optInt("RecursiveItemCount") else -1,
+        o.optJSONArray("Artists")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.joinToString(", ") }.orEmpty().ifEmpty { o.text("AlbumArtist") }, o.text("Album"),
     )
 }
 fun JSONArray?.objects() = all()

@@ -9,7 +9,7 @@ class SnapshotTest {
         "id", "Name", "Episode", 2024, 7.3, "12", 123_456_789L, "Overview \"quoted\"", "Tagline", listOf("Drama", "Comedy"),
         "series", "Series", "season", 4, 2, "tvshows", listOf(Person("A", "B")),
         Art("/p", "blur", 0.6666667f), Art("/b"), null, Art("/t"), Art("/s", null, 2f / 3),
-        50L, 12.345f, true, true, 3, 1080, 1.7777778f, "Season 2",
+        50L, 12.345f, true, true, 3, 1080, 1.7777778f, "Season 2", 7, "One, Two", "Album",
     )
     private fun film(id: String) = full.copy(id = id, name = id)
     /** Through text, as through a file */

@@ -40,6 +40,7 @@ fun write(i: Item): JSONObject = JSONObject()
     .add("primary", i.primary).add("backdrop", i.backdrop).add("logo", i.logo).add("thumb", i.thumb).add("seriesPoster", i.seriesPoster)
     .put("position", i.position).put("percent", i.percent.toDouble()).put("played", i.played).put("favorite", i.favorite).put("unplayed", i.unplayed)
     .put("height", i.height).put("shape", i.shape.toDouble()).put("seasonName", i.seasonName)
+    .put("videos", i.videos).put("artists", i.artists).put("album", i.album)
 
 fun read(o: JSONObject): Item = Item(
     o.getString("id"), o.getString("name"), o.getString("type"), o.getInt("year"), o.getDouble("rating"), o.getString("official"), o.getLong("ticks"),
@@ -49,6 +50,8 @@ fun read(o: JSONObject): Item = Item(
     o.art("primary"), o.art("backdrop"), o.art("logo"), o.art("thumb"), o.art("seriesPoster"),
     o.getLong("position"), o.getDouble("percent").toFloat(), o.getBoolean("played"), o.getBoolean("favorite"), o.getInt("unplayed"),
     o.getInt("height"), o.getDouble("shape").toFloat(), o.getString("seasonName"),
+    // Pages kept by an older version of the app do not have these
+    o.optInt("videos", -1), o.optString("artists"), o.optString("album"),
 )
 
 fun JSONObject.items(k: String) = each(k, ::read)
