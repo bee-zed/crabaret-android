@@ -3,6 +3,7 @@
     <string name="playing">Playing</string>
     <string name="cannot_show">This cannot be shown in the app.</string>
     <string name="all_videos">All videos</string>
+    <string name="search_hint">Films, series and videos</string>
     <string name="videos_group">Videos</string>
     <string name="music_videos_group">Music videos</string>
     <string name="kind_movies">Movies</string>

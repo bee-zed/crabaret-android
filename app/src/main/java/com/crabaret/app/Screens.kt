@@ -290,7 +290,7 @@ fun Search(p: SearchPage, nav: Nav) {
     var again by remember { mutableIntStateOf(0) }
     LaunchedEffect(p.text, again) { val t = p.text.trim(); if (t.isEmpty()) { p.found = null; p.problem = null; return@LaunchedEffect }; delay(280); p.load { p.found = Server.list("/Items?userId=${Server.userId}&recursive=true&searchTerm=${code(t)}&includeItemTypes=$SEARCHED&limit=60&fields=PrimaryImageAspectRatio") } }
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        Column(Modifier.padding(horizontal = Ui.side).widthIn(max = FORM)) { Box(Modifier.padding(end = FACE - Ui.side)) { Title("Search") }; Field(p.text, "Films, series and episodes", icon = Icons.search, keys = KeyboardOptions(imeAction = ImeAction.Search)) { p.text = it } }
+        Column(Modifier.padding(horizontal = Ui.side).widthIn(max = FORM)) { Box(Modifier.padding(end = FACE - Ui.side)) { Title("Search") }; Field(p.text, stringResource(R.string.search_hint), icon = Icons.search, keys = KeyboardOptions(imeAction = ImeAction.Search)) { p.text = it } }
         val f = p.found; val e = p.problem
         if (e != null) Problem(e) { p.problem = null; again++ } else if (f != null && f.isEmpty()) Text("Nothing found for “${p.text.trim()}”.", Modifier.padding(Ui.side), color = Ui.muted)
         else if (f != null) { val videos = stringResource(R.string.videos_group); val music = stringResource(R.string.music_videos_group)
