@@ -26,14 +26,11 @@ import java.net.URL
  * [NEEDS]: the oldest server this app can work with. Raise it only when the app can no longer do without something newer,
  * or no longer knows an old way. People with older servers then get the web version, so do it as seldom as possible.
  *
- * 1: Crabaret Server 0.2.0, which does not say its number. 2: 0.3.0.
+ * 1: Crabaret Server 0.2.0, which does not say its number. 2: 0.3.0. 3: 0.6.0, which takes home video, music video and
+ * mixed libraries.
  */
-const val API = 2
+const val API = 3
 const val NEEDS = 1
-
-/** From this number on, a Crabaret server takes home video, music video and mixed libraries (0.6.0). Apart from [API]: raising
- *  that would tell the people of every older server that something is missing. */
-const val KINDS_API = 3
 
 /** [OTHER]: not a Crabaret server, so there is nothing to compare. [BEHIND]: works, with some things missing. */
 enum class Fit { UNKNOWN, OTHER, FINE, BEHIND, OLD_APP, OLD_SERVER;

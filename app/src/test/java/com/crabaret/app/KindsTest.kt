@@ -43,6 +43,10 @@ class KindsTest {
         for (s in listOf(null, Kind("Jellyfin", "10.11", 9), Kind("", ""), Kind(CRABARET, "0.5.4", 2, 1), Kind(CRABARET, "", 1, 1))) assertEquals("$s", old, offered(s))
         for (api in listOf(3, 4)) assertEquals(old + listOf("homevideos", "musicvideos", "mixed"), offered(Kind(CRABARET, "0.6.0", api, 1)))
     }
+    @Test fun `a server from before the new kinds is behind this app, and still works`() {
+        assertEquals(Fit.BEHIND, Kind(CRABARET, "0.5.4", 2, 1).fit); assertEquals(Fit.FINE, Kind(CRABARET, "0.6.0", 3, 1).fit)
+        assertEquals(Fit.FINE, Kind(CRABARET, "0.7.0", 4, 1).fit); assertEquals(Fit.OTHER, Kind("Jellyfin", "10.11", 9).fit)
+    }
     @Test fun `what a new folder holds is guessed from its name`() {
         val new = Kind(CRABARET, "0.6.0", 3, 1); val old = Kind(CRABARET, "0.5.4", 2, 1)
         for ((path, kind) in listOf("/srv/Music Videos" to "musicvideos", "/srv/home-videos/" to "homevideos", "D:\\Media\\Home Movies" to "homevideos", "/home/me/TV" to "tvshows", "/srv/Films" to "movies", "/home/videos/Films" to "movies"))

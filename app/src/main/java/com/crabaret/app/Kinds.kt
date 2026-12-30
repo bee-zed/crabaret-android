@@ -39,7 +39,7 @@ fun kindName(kind: String): Int? = when (kind) { "movies" -> R.string.kind_movie
 
 /** The kinds a folder can be added as. An older server refuses the new ones, or would take them for movies. */
 fun offered(server: Kind?) = listOf("movies", "tvshows") + if (newKinds(server)) listOf("homevideos", "musicvideos", "mixed") else emptyList()
-private fun newKinds(server: Kind?) = server != null && server.ours && server.api >= KINDS_API
+private fun newKinds(server: Kind?) = server != null && server.ours && server.api >= API
 /** What a folder probably holds, to begin with. Only its own name says whether it is videos: every path of a Linux computer may begin with "home". */
 fun guess(path: String, server: Kind?): String {
     val name = path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
