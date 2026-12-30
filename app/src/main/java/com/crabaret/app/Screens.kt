@@ -383,7 +383,7 @@ fun Details(p: DetailsPage, nav: Nav) {
             // Dark also without a picture: the name and facts on it are white in every theme
             item { val f = LocalFrame.current; if (f.narrow) OnArt {
                 // With the arrows to other episodes the header is never so low that they meet the Back button above or the name below
-                val high = (if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270f else 210f) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f)).coerceAtLeast(if (steps) 300f else 0f).dp
+                val high = (if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270f else 210f) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f)).coerceAtLeast(if (!steps) 0f else if (f.low) 220f else 300f).dp
                 val arrows = arrowTop(high.value, WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value).dp
                 Box(Modifier.fillMaxWidth().height(high).background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
                 // A little above the middle, clear of the title
