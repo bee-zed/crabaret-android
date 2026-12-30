@@ -34,6 +34,9 @@ fun grouped(found: List<Item>): List<Pair<Group, List<Item>>> {
 }
 const val SEARCHED = "Movie,Series,Episode,Video,MusicVideo"
 
+/** What a Crabaret server's kind of library is called; null: a kind this app does not know. The server names a mixed library "mixed". */
+fun kindName(kind: String): Int? = when (kind) { "movies" -> R.string.kind_movies; "tvshows" -> R.string.kind_shows; "homevideos" -> R.string.kind_homevideos; "musicvideos" -> R.string.kind_musicvideos; "mixed" -> R.string.kind_mixed; else -> null }
+
 /** An order of a list: by what, and which way round */
 class Sort(val name: String, val by: String, val order: String)
 val sorts = listOf(Sort("Name", "SortName", "Ascending"), Sort("Newest first", "DateCreated,SortName", "Descending"), Sort("Year", "PremiereDate,ProductionYear,SortName", "Descending"), Sort("Rating", "CommunityRating,SortName", "Descending"))

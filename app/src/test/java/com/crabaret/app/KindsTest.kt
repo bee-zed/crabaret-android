@@ -34,6 +34,10 @@ class KindsTest {
         assertEquals(listOf("Movie", "Series", "Episode", "Video", "MusicVideo"), grouped(found).map { it.second.single().id })
         assertEquals("Movie,Series,Episode,Video,MusicVideo", SEARCHED)
     }
+    @Test fun `every kind has its name, and an unknown one none`() {
+        assertEquals(listOf(R.string.kind_movies, R.string.kind_shows, R.string.kind_homevideos, R.string.kind_musicvideos, R.string.kind_mixed), listOf("movies", "tvshows", "homevideos", "musicvideos", "mixed").map { kindName(it) })
+        for (k in listOf("books", "music", "")) assertEquals(k, null, kindName(k))
+    }
     @Test fun `films and series are listed all at once, as before`() {
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie&sortBy=SortName&sortOrder=Ascending", listing(view("movies"), 0, false))
         assertEquals("parentId=x&recursive=true&includeItemTypes=Movie,Series,Video&sortBy=DateCreated,SortName&sortOrder=Descending&filters=IsUnplayed", listing(view(""), 1, true))

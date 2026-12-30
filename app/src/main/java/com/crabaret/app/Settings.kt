@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -412,14 +413,15 @@ private fun Asking(p: SettingPage, nav: Nav) {
     if (sure) Sure("Refuse ${u.text("Name")}", "The account is deleted. The person can ask again while people may sign up.", "Refuse", { sure = false }) { sure = false; p.work.go("", ::leave) { Server.delete("/Crabaret/Waiting/${u.text("Id")}"); null } }
 }
 private fun JSONArray?.texts(): List<String> = if (this == null) emptyList() else List(length()) { optString(it) }
-private fun kind(s: String) = if (s == "movies") "Movies" else "Shows"
+@Composable
+private fun kindWords(s: String) = kindName(s)?.let { stringResource(it) } ?: s
 @Composable
 private fun Folders(p: SettingPage, v: JSONObject, nav: Nav) {
     val c = LocalContext.current; val all = v.optJSONArray("libraries").objects(); val scan = Hub.data?.optJSONObject("scan"); val busy = scan?.optBoolean("running") == true
     FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) { Button("Add a folder", icon = Icons.add) { nav.open(SettingPage(Section.NewFolder)) }; Button(if (busy) "Looking for new files" else "Look for new files", main = false, on = !busy && !p.work.busy) { p.work.go("") { Hub.scan(); null } } }
     Spacer(Modifier.height(16.dp))
     if (all.isEmpty()) Text("No folders yet. Add the ones that hold your films and series.", color = Ui.muted)
-    else Rows { all.forEach { f -> Entry(f.text("name"), "${kind(f.text("kind"))}, titles: ${f.optInt("items")}\n${f.text("path")}", Icons.folder) { nav.open(SettingPage(Section.Folder, f)) } } }
+    else Rows { all.forEach { f -> Entry(f.text("name"), "${kindWords(f.text("kind"))}, titles: ${f.optInt("items")}\n${f.text("path")}", Icons.folder) { nav.open(SettingPage(Section.Folder, f)) } } }
     val bad = scan?.optJSONArray("problems").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getString(it) } }; if (bad.isNotEmpty()) Note("Some folders could not be read: ${bad.joinToString("; ")}", Ui.negative)
     Text("Posters and descriptions", Modifier.padding(top = 30.dp).semantics { heading() }, 17.sp, 700, leading = 1.25f)
     Text("With a free key from The Movie Database, missing posters and descriptions are looked up online. The titles and years of your films and series are sent there. Without a key, nothing is.", Modifier.padding(top = 6.dp), color = Ui.muted, leading = 1.4f)
@@ -437,7 +439,7 @@ private fun Folder(p: SettingPage, nav: Nav) {
     val f = p.about ?: return; val path = f.text("path"); val name = p.typed["name"] ?: f.text("name"); var sure by remember { mutableStateOf(false) }
     fun leave() { if (nav.page === p) nav.back() }
     fun change(work: (MutableList<JSONObject>) -> Unit) = p.work.go("", ::leave) { Hub.folders { l -> if (l.none { it.text("path") == path }) throw ServerError(404, ""); work(l) }; null }
-    Text("${kind(f.text("kind"))}\n$path", Modifier.padding(top = 4.dp), color = Ui.muted)
+    Text("${kindWords(f.text("kind"))}\n$path", Modifier.padding(top = 4.dp), color = Ui.muted)
     Input("Name", name) { p.typed["name"] = it.take(60) }
     Ended(p.work); Save(p.work, on = name.isNotBlank() && name.trim() != f.text("name")) { change { l -> l.first { it.text("path") == path }.put("name", name.trim()) } }
     Spacer(Modifier.height(28.dp)); Danger("Remove ${f.text("name")}", on = !p.work.busy) { sure = true }
@@ -453,7 +455,7 @@ private fun NewFolder(p: SettingPage, nav: Nav) {
     if (chosen != null) {
         val name = t["name"].orEmpty(); val kind = t["kind"] ?: "movies"
         Text(chosen, color = Ui.muted); Input("Name", name) { t["name"] = it.take(60) }; Spacer(Modifier.height(18.dp))
-        Rows { Pick("Content type", listOf("movies" to "Movies", "tvshows" to "Shows"), kind) { t["kind"] = it } }
+        Rows { Pick("Content type", listOf("movies", "tvshows").map { it to kindWords(it) }, kind) { t["kind"] = it } }
         Ended(p.work); Save(p.work, "Add", name.isNotBlank()) { p.work.go("", { if (nav.page === p) nav.back() }) { Hub.folders { it += JSONObject().put("name", name.trim()).put("kind", kind).put("path", chosen) }; null } }
         return
     }

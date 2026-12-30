@@ -5,6 +5,11 @@
     <string name="all_videos">All videos</string>
     <string name="videos_group">Videos</string>
     <string name="music_videos_group">Music videos</string>
+    <string name="kind_movies">Movies</string>
+    <string name="kind_shows">Shows</string>
+    <string name="kind_homevideos">Home videos</string>
+    <string name="kind_musicvideos">Music videos</string>
+    <string name="kind_mixed">Movies and shows, mixed</string>
     <string name="folder_empty">This folder is empty.</string>
     <plurals name="videos"><item quantity="one">%d video</item><item quantity="other">%d videos</item></plurals>
     <color name="ground">#0b0c0e</color>
