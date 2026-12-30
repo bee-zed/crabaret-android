@@ -25,17 +25,17 @@ import java.io.IOException
 
 // ---- selecting several, marking them, and taking that back
 
-/** What is selected on a page: the ids, and for each whether it is a series with episodes of its own */
+/** What is selected on a page: the ids, and the type of each */
 class Selection {
     var on by mutableStateOf(false); private set
-    var picked by mutableStateOf<Map<String, Boolean>>(emptyMap()); private set
+    var picked by mutableStateOf<Map<String, String>>(emptyMap()); private set
     var busy by mutableStateOf(false); private set
     /** Goes up when a selection begins or ends: an answer that comes late leaves a newer one alone */
     private var turn = 0
-    fun begin(i: Item? = null) { turn++; on = true; picked = if (i == null) emptyMap() else mapOf(i.id to i.isFolder) }
+    fun begin(i: Item? = null) { turn++; on = true; picked = if (i == null) emptyMap() else mapOf(i.id to i.type) }
     fun end() { turn++; on = false; picked = emptyMap() }
-    fun toggle(i: Item) { picked = if (i.id in picked) picked - i.id else picked + (i.id to i.isFolder) }
-    fun all(l: List<Item>) { picked = l.associate { it.id to it.isFolder } }
+    fun toggle(i: Item) { picked = if (i.id in picked) picked - i.id else picked + (i.id to i.type) }
+    fun all(l: List<Item>) { picked = l.associate { it.id to it.type } }
     /** Marks what is selected. Those that could not be marked stay selected; when there is none, selecting ends. */
     fun mark(on: Boolean, keeper: Keeper = Live, done: (Outcome) -> Unit) {
         if (busy || picked.isEmpty()) return; busy = true; val targets = picked; val then = turn
@@ -54,29 +54,31 @@ fun putBack(w: Was): JSONObject? = if (!w.played && w.position == 0L && w.count 
 
 /** What the server is asked to do for marking */
 interface Keeper {
-    /** The title itself, or all episodes of a series */
-    suspend fun state(id: String, series: Boolean): List<Was>
+    /** The title itself, or all that marking it changes: the episodes of a series */
+    suspend fun state(id: String, type: String): List<Was>
     suspend fun mark(id: String, on: Boolean)
     suspend fun restore(w: Was)
 }
 object Live : Keeper {
-    override suspend fun state(id: String, series: Boolean) = if (series) Server.get("/Shows/$id/Episodes?userId=${Server.userId}&isMissing=false").optJSONArray("Items").objects().map(::was) else listOf(was(Server.get("/Items/$id?userId=${Server.userId}")))
+    override suspend fun state(id: String, type: String): List<Was> { val all = below(id, type, Server.userId); return if (all != null) Server.get(all).optJSONArray("Items").objects().map(::was) else listOf(was(Server.get("/Items/$id?userId=${Server.userId}"))) }
     override suspend fun mark(id: String, on: Boolean) { val path = "/UserPlayedItems/$id?userId=${Server.userId}"; if (on) Server.post(path, null) else Server.delete(path) }
     override suspend fun restore(w: Was) { val body = putBack(w); if (body == null) Server.delete("/UserPlayedItems/${w.id}?userId=${Server.userId}") else Server.post("/UserItems/${w.id}/UserData?userId=${Server.userId}", body) }
 }
+/** Where the titles are listed that marking this one changes; null: only itself */
+fun below(id: String, type: String, user: String) = if (type == "Series" || type == "Season") "/Shows/$id/Episodes?userId=$user&isMissing=false" else null
 /** [failed]: what could not be marked; [changed]: how the titles stood that were changed */
 data class Outcome(val on: Boolean, val asked: Int, val failed: Set<String>, val changed: List<Was>)
 private suspend fun works(work: suspend () -> Unit) = try { work(); true } catch (_: IOException) { false } catch (_: JSONException) { false }
 /** A few at a time, so that a small server is not flooded */
-suspend fun markAll(k: Keeper, targets: Map<String, Boolean>, on: Boolean): Outcome = coroutineScope {
+suspend fun markAll(k: Keeper, targets: Map<String, String>, on: Boolean): Outcome = coroutineScope {
     val failed = mutableSetOf<String>(); val changed = mutableListOf<Was>()
-    targets.entries.chunked(4).forEach { some -> some.map { (id, series) -> async {
+    targets.entries.chunked(4).forEach { some -> some.map { (id, type) -> async {
         var before = emptyList<Was>()
         // What is that way already is left alone, so its count and date stay
         if (works {
-            val all = k.state(id, series); val other = all.filter { it.played != on || it.position > 0 }
+            val all = k.state(id, type); val other = all.filter { it.played != on || it.position > 0 }
             // Marking a series writes to every episode of it, so all of them are kept
-            if (other.isNotEmpty()) { k.mark(id, on); before = if (series) all else other } }) changed += before else failed += id
+            if (other.isNotEmpty()) { k.mark(id, on); before = if (below(id, type, "") != null) all else other } }) changed += before else failed += id
     } }.awaitAll() }
     Outcome(on, targets.size, failed, changed)
 }
