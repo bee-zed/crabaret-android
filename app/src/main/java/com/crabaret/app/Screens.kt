@@ -320,10 +320,13 @@ fun Details(p: DetailsPage, nav: Nav) {
     val i = p.item
     if (i == null) { Column { Bar("", nav); val e = p.problem; if (e != null) Problem(e) { again++ } else p.Waits() }; return }
     val asking = rememberAsking(p)
-    val f = LocalFrame.current; val high = if (i.backdrop == null && i.wide == null) 210.dp else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
+    val f = LocalFrame.current; val high = if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270.dp else 210.dp) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
     val series = i.type == "Series"; val all = p.episodes; val what = if (!series) i else if (all == null) p.next else startOf(all, p.next)
     val done = if (series && all != null) all.isNotEmpty() && all.all { it.played } else i.played
     fun whole(on: Boolean) = asking.all(i.id, i.name, on, all) { true }
+    /** A music video: who made it, and on what */
+    @Composable
+    fun By() { val by = listOf(i.artists, i.album).filter { it.isNotEmpty() }.joinToString("  ·  "); if (by.isNotEmpty()) Text(by, Modifier.padding(top = 8.dp), 16.sp, 600, leading = 1.3f) }
     @Composable
     fun Numbered(top: Dp) = Text(listOf(i.number, i.name).filter { it.isNotEmpty() }.joinToString("  "), Modifier.padding(top = top), 18.sp, 600, leading = 1.3f)
     @Composable
@@ -363,15 +366,16 @@ fun Details(p: DetailsPage, nav: Nav) {
     UnderNotice(line, ::reload) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), p.list, contentPadding = PaddingValues(bottom = 32.dp)) {
-            if (f.narrow) item { OnArt { Box(Modifier.fillMaxWidth().height(high)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); Spacer(Modifier.height(10.dp)); Facts(i) }
+            if (f.narrow) item { OnArt { Box(Modifier.fillMaxWidth().height(high)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
                 // A little above the middle, clear of the title
                 Step(false, Modifier.align(BiasAlignment(-1f, -0.2f)).padding(start = 6.dp)); Step(true, Modifier.align(BiasAlignment(1f, -0.2f)).padding(end = 6.dp)) } } }
             // The poster, the name and all buttons side by side, as high as they need
             else item { OnArt { Box(Modifier.fillMaxWidth()) { Picture(i.backdrop ?: i.wide, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(shade))
                 Row(Modifier.statusBarsPadding().padding(start = if (f.low) 62.dp else 24.dp, end = Ui.side, top = if (f.low) 10.dp else maxOf(60f, f.height * 0.16f).coerceAtMost(180f).dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
                     if (steps) { Step(false, Modifier.align(Alignment.CenterVertically)); Spacer(Modifier.width(14.dp)) }
-                    if (!i.isEpisode || i.poster != null) { Box(Modifier.width(if (f.low) 132.dp else if (f.pair) 210.dp else 170.dp).aspectRatio(2f / 3).clip(Ui.media).background(Ui.raised)) { Picture(i.poster, Modifier.fillMaxSize()) { Text(i.name, Modifier.padding(10.dp), 14.sp, 600, Ui.muted, 4, TextAlign.Center) } }; Spacer(Modifier.width(if (f.low) 18.dp else 24.dp)) }
-                    Column(Modifier.weight(1f)) { Name(i, !f.low, f.low); Spacer(Modifier.height(if (f.low) 6.dp else 10.dp)); Facts(i); if (i.isEpisode) Numbered(8.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (f.low) 12.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
+                    // A video has no poster: its picture, when it has one, is already behind the name
+                    if (!i.isVideo && (!i.isEpisode || i.poster != null)) { Box(Modifier.width(if (f.low) 132.dp else if (f.pair) 210.dp else 170.dp).aspectRatio(2f / 3).clip(Ui.media).background(Ui.raised)) { Picture(i.poster, Modifier.fillMaxSize()) { Text(i.name, Modifier.padding(10.dp), 14.sp, 600, Ui.muted, 4, TextAlign.Center) } }; Spacer(Modifier.width(if (f.low) 18.dp else 24.dp)) }
+                    Column(Modifier.weight(1f)) { Name(i, !f.low, f.low); By(); Spacer(Modifier.height(if (f.low) 6.dp else 10.dp)); Facts(i); if (i.isEpisode) Numbered(8.dp); Ways(Modifier.padding(top = 4.dp)); Spacer(Modifier.height(if (f.low) 12.dp else 18.dp)); Buttons({ Start(Modifier) }) { Small(); Marks(); Rest() } }
                     if (steps) { Spacer(Modifier.width(14.dp)); Step(true, Modifier.align(Alignment.CenterVertically)) }
                 } } } }
             item { Column(Modifier.padding(horizontal = Ui.side).widthIn(max = 720.dp)) {
@@ -392,7 +396,7 @@ fun Details(p: DetailsPage, nav: Nav) {
             }
             if (i.people.isNotEmpty()) item { Column { Text("Cast and crew", Modifier.padding(start = Ui.side, top = 28.dp, bottom = 10.dp).semantics { heading() }, 19.sp, 700, tight = true)
                 LazyRow(contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(i.people.take(24)) { x -> Column(Modifier.width(148.dp).clip(Ui.media).background(Ui.surface).padding(12.dp)) { Text(x.name, size = 14.sp, weight = 600, lines = 1); Text(x.role.ifEmpty { " " }, size = 13.sp, color = Ui.faint, lines = 1) } } } } }
-            if (p.similar.isNotEmpty()) item { Column { ShelfRow(Shelf("More like this", p.similar, false), nav) } }
+            if (p.similar.isNotEmpty()) item { Column { ShelfRow(Shelf("More like this", p.similar, i.isVideo), nav) } }
         }
         val moved by remember { derivedStateOf { p.list.firstVisibleItemIndex > 0 || p.list.firstVisibleItemScrollOffset > 80 } }; val selecting = p.selection.on
         if (line == null) TopShade(moved); LaunchedEffect(moved, selecting, line == null) { p.art = line == null && !moved && !selecting }
