@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -309,6 +308,9 @@ fun Search(p: SearchPage, nav: Nav) {
 
 /** How wide the box with a video's picture is on the sideways page of its title. Never so wide that the buttons beside it have no room. */
 fun shotWidth(width: Float, low: Boolean, pair: Boolean) = minOf(if (low) 256f else if (pair) 360f else 300f, (width - 180f) * 0.4f)
+/** How far below the top of an upright header the arrows to the episodes beside stand: a little above the middle, and always
+ *  below the Back button, which is 44 high and 6 below the status bar ([bar] high). */
+fun arrowTop(high: Float, bar: Float) = maxOf((high - 48f) * 0.4f, bar + 6f + 44f + 8f)
 @Composable
 fun Details(p: DetailsPage, nav: Nav) {
     val c = LocalContext.current; val run = rememberCoroutineScope(); var again by remember { mutableIntStateOf(0) }; var retry by remember { mutableIntStateOf(0) }; val u = "userId=${Server.userId}"
@@ -377,10 +379,13 @@ fun Details(p: DetailsPage, nav: Nav) {
             // Each of the two asks for the window's size itself. After a turn a list can draw a row once more as it was written before the
             // turn, and a size handed to it from outside is then the old one: two rows of buttons on a page come back to from another tab.
             // Dark also without a picture: the name and facts on it are white in every theme
-            item { val f = LocalFrame.current; if (f.narrow) OnArt { val high = if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270.dp else 210.dp) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f).dp
+            item { val f = LocalFrame.current; if (f.narrow) OnArt {
+                // With the arrows to other episodes the header is never so low that they meet the Back button above or the name below
+                val high = (if (i.backdrop == null && i.wide == null) (if (i.isVideo) 270f else 210f) else (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(if (f.low) 180f else 260f, 460f)).coerceAtLeast(if (steps) 300f else 0f).dp
+                val arrows = arrowTop(high.value, WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value).dp
                 Box(Modifier.fillMaxWidth().height(high).background(Ui.ground)) { Picture(i.backdrop ?: i.wide, Modifier.fillMaxSize()); Box(Modifier.fillMaxSize().background(shade)); Column(Modifier.align(Alignment.BottomStart).padding(start = Ui.side, end = Ui.side, bottom = 14.dp)) { Name(i); By(); Spacer(Modifier.height(10.dp)); Facts(i) }
                 // A little above the middle, clear of the title
-                Step(false, Modifier.align(BiasAlignment(-1f, -0.2f)).padding(start = 6.dp)); Step(true, Modifier.align(BiasAlignment(1f, -0.2f)).padding(end = 6.dp)) } }
+                Step(false, Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = arrows)); Step(true, Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = arrows)) } }
             // The poster, the name and all buttons side by side, as high as they need
             else OnArt {
                 // A video has a wide picture and no poster. This header is too low to show it behind the name, so it stands in the poster's place.

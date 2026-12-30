@@ -26,6 +26,12 @@ class ShellTest {
     }
 
     // ---- settings beside their list
+    @Test fun `the arrows to other episodes stand below the back button`() {
+        // A high header: a little above the middle, as before
+        assertEquals(148.8f, arrowTop(420f, 33f), 0.01f); assertEquals(100.8f, arrowTop(300f, 33f), 0.01f)
+        // A low header, or a tall status bar: under the button, which ends 50 below the bar
+        assertEquals(91f, arrowTop(210f, 33f), 0.01f); assertEquals(116f, arrowTop(300f, 58f), 0.01f)
+    }
     private fun Nav.where() = page.let { if (it is SettingPage) it.section.name else it::class.simpleName }
     @Test fun `in a narrow window the settings are pages on pages`() { val n = Nav()
         n.settings(); assertEquals("SettingsPage", n.where()); n.choose(Section.Playback); assertEquals("Playback", n.where()); assertFalse(n.top)
