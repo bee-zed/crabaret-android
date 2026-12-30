@@ -107,7 +107,7 @@ class SettingsPage : Page() { /** What stands beside the list when nothing was c
 class LibraryPage private constructor(val name: String, val view: Item?, val query: String?) : Page() {
     constructor(view: Item) : this(view.name, view, null)
     constructor(name: String, query: String) : this(name, null, query)
-    var all by mutableStateOf<List<Item>>(emptyList()); var total by mutableIntStateOf(-1); var sort by mutableIntStateOf(0); var unwatched by mutableStateOf(false); var asked by mutableStateOf(""); val selection = Selection() }
+    var all by mutableStateOf<List<Item>>(emptyList()); var total by mutableIntStateOf(-1); var sort by mutableIntStateOf(0); var unwatched by mutableStateOf(false); /** All videos of the library, without its folders */ var flat by mutableStateOf(false); var asked by mutableStateOf(""); val selection = Selection() }
 /** A page about one film, series, season or episode */
 sealed class Watching(start: Item?) : Page() { var item by mutableStateOf(start); var full by mutableStateOf(false); var seasons by mutableStateOf<List<Item>>(emptyList()); var next by mutableStateOf<Item?>(null)
     /** All episodes of the series, in the order they are watched; null until they are there */

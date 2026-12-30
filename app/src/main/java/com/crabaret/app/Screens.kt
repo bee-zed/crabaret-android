@@ -245,8 +245,8 @@ private fun Posters(all: List<Item>, state: LazyGridState, nav: Nav, s: Selectio
 fun Library(p: LibraryPage, nav: Nav) {
     val run = rememberCoroutineScope(); val view = p.view
     // A row's query says itself what is in it and in which order, so there is nothing to choose
-    val level = view?.levels == true
-    val which = if (view == null) p.query else listing(view, p.sort, p.unwatched)
+    val wide = view?.levels == true; val level = wide && !p.flat
+    val which = if (view == null) p.query else listing(view, p.sort, p.unwatched, p.flat)
     val ask = "/Items?userId=${Server.userId}&$which&fields=PrimaryImageAspectRatio" + if (level) ",RecursiveItemCount" else ""
     var busy by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
     val key = "library|$which"
@@ -269,10 +269,10 @@ fun Library(p: LibraryPage, nav: Nav) {
         // All of them, also those further down that are not loaded yet
         if (p.selection.on) SelectionBar(p.selection) { run.launch { p.load { p.selection.all(Server.list(ask)) } } }
         else Bar(p.name, nav) { if (p.total > 0) { Text("${p.total}", color = Ui.faint); More(p.name, listOf(Option("Select", Icons.selectAll) { p.selection.begin() }), false) } }
-        if (!p.selection.on && view != null) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(sorts) { n, s -> Chip(s.name, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
+        if (!p.selection.on && view != null) LazyRow(Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = Ui.side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (view.ofVideos) item { Chip(stringResource(R.string.all_videos), p.flat) { p.selection.end(); p.flat = !p.flat } }; itemsIndexed(sorts) { n, s -> Chip(s.name, p.sort == n) { p.sort = n } }; item { Chip("Not watched", p.unwatched) { p.unwatched = !p.unwatched } } }
         NoticeLine(notice(p.stale, p.total >= 0), { again++ })
         val e = p.problem
-        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection, level) { if (p.all.size < p.total && p.stale == null) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else if (view.type == "Folder") stringResource(R.string.folder_empty) else "This library is empty.", color = Ui.muted) }; else -> p.Waits() }
+        when { p.all.isNotEmpty() -> Posters(p.all, p.grid, nav, p.selection, wide) { if (p.all.size < p.total && p.stale == null) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (e != null) Text(e, Modifier.tap { run.launch { part(false) } }, color = Ui.negative) else Waiting(size = 26.dp) } }; e != null -> Problem(e) { again++ }; p.total == 0 -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (p.unwatched) "You have watched everything here." else if (view == null) "There is nothing here." else if (view.type == "Folder") stringResource(R.string.folder_empty) else "This library is empty.", color = Ui.muted) }; else -> p.Waits() }
     }
 }
 @Composable

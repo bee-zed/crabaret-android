@@ -26,6 +26,10 @@ class KindsTest {
         assertEquals("parentId=x&includeItemTypes=Folder,Video&sortBy=IsFolder,SortName&sortOrder=Ascending,Ascending", listing(view("homevideos"), 0, false))
         assertEquals("parentId=x&includeItemTypes=Folder,MusicVideo&sortBy=IsFolder,DateCreated,SortName&sortOrder=Ascending,Descending", listing(view("musicvideos"), 1, false))
     }
+    @Test fun `all videos of a library, without its folders`() {
+        assertEquals("parentId=x&recursive=true&includeItemTypes=Video&sortBy=SortName&sortOrder=Ascending", listing(view("homevideos"), 0, false, true))
+        assertEquals("parentId=x&recursive=true&includeItemTypes=MusicVideo&sortBy=SortName&sortOrder=Ascending&filters=IsUnplayed", listing(view("musicvideos"), 0, true, true))
+    }
     @Test fun `a folder is not taken for a mixed library`() {
         val f = view("", "Folder")
         assertEquals(true, f.levels)

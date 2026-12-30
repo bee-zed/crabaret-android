@@ -2,6 +2,7 @@
     <string name="app_name">Crabaret</string>
     <string name="playing">Playing</string>
     <string name="cannot_show">This cannot be shown in the app.</string>
+    <string name="all_videos">All videos</string>
     <string name="folder_empty">This folder is empty.</string>
     <plurals name="videos"><item quantity="one">%d video</item><item quantity="other">%d videos</item></plurals>
     <color name="ground">#0b0c0e</color>

@@ -23,11 +23,11 @@ class Sort(val name: String, val by: String, val order: String)
 val sorts = listOf(Sort("Name", "SortName", "Ascending"), Sort("Newest first", "DateCreated,SortName", "Descending"), Sort("Year", "PremiereDate,ProductionYear,SortName", "Descending"), Sort("Rating", "CommunityRating,SortName", "Descending"))
 
 /** What the page of a library or a folder lists, as the query of /Items. A level holds what lies directly in it, folders first;
- *  everything else lists all titles of the library, however deep they lie. */
-fun listing(view: Item, sort: Int, unwatched: Boolean): String {
+ *  everything else lists all titles of the library, however deep they lie. So does a library of videos when [flat] is asked for. */
+fun listing(view: Item, sort: Int, unwatched: Boolean, flat: Boolean = false): String {
     val s = sorts[sort]
     // A folder does not say which kind of library it is in. Photos, which a Jellyfin server may hold beside the videos, are not asked for.
-    val what = if (!view.levels) "recursive=true&includeItemTypes=${kinds(view)}&sortBy=${s.by}&sortOrder=${s.order}"
+    val what = if (!view.levels || flat) "recursive=true&includeItemTypes=${kinds(view)}&sortBy=${s.by}&sortOrder=${s.order}"
     // The server takes one order for each key, so that the folders stay first also when the rest goes backwards
     else "includeItemTypes=Folder,${if (view.type == "Folder") "Video,MusicVideo" else kinds(view)}&sortBy=IsFolder,${s.by}&sortOrder=Ascending,${s.order}"
     return "parentId=${view.id}&$what" + if (unwatched) "&filters=IsUnplayed" else ""
