@@ -22,7 +22,7 @@ def given = { String name, other -> test && project.hasProperty(name) ? project.
 android {
     namespace 'com.crabaret.app'
     compileSdk 36
-    defaultConfig { applicationId 'com.crabaret.app'; minSdk 26; targetSdk 36; versionCode given('testCode', 18) as int; versionName given('testName', '0.6.2')
+    defaultConfig { applicationId 'com.crabaret.app'; minSdk 26; targetSdk 36; versionCode given('testCode', 19) as int; versionName given('testName', '0.6.3')
         if (test) { applicationIdSuffix '.test'; versionNameSuffix '-test' }
         buildConfigField 'boolean', 'TEST', "$test"; buildConfigField 'int', 'DISCOVERY', "${given('testDiscovery', 7359)}"; buildConfigField 'String', 'UPDATES', "\"${given('testUpdates', '')}\""
         buildConfigField 'String', 'PORTS', "\"${given('testPorts', '16192,8096')}\"" }
